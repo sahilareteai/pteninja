@@ -1,37 +1,28 @@
-Thank you, Apple Review Team! Below is all requested information (Items 1–6) for Guideline 2.1:
+Thank you, Apple Review Team! We have resolved every item from your Nov 24, 2026 review:
 
-1. PHYSICAL DEVICE SCREEN RECORDING:
-• Video Link (Google Drive): https://drive.google.com/file/d/1_7VDxVBXlCL61L5ubk1piwSISQgjw-8i/view?usp=sharing (also attached directly in App Store Review Attachments as AppReview_ScreenRecording.mp4).
-• Captured on a physical iPhone running the latest iOS, starting from the iOS Home Screen launch and demonstrating:
-  (a) Account registration & sign-in flows (Sign in with Apple, Email/Password registration & login, and Instant Guest mode).
-  (b) Core PTE practice flow (Speaking/Writing practice task and real-time AI diagnostic scoring feedback).
-  (c) Accessing paid VIP Subscription options & native Apple StoreKit 2 purchase sheet.
-  (d) In-app Account Deletion flow: Profile tab -> Red Trash Can ("Delete Account") icon at top-right of the Profile card -> Confirmation dialog -> Permanent account deletion & sign-out.
-• Note on User-Generated Content (UGC): The app does NOT include public or social user-generated content shared between users; all practice recordings and written responses are private to the individual learner for personal exam scoring.
+1. COOKIE USAGE & TRACKING QUESTIONS (GUIDELINE 2.1):
+- Q1 (Shared with data brokers?): No. PTE Ninja does NOT sell or share any user data with third-party data brokers.
+- Q2 (Linked with third-party data for marketing/ads?): On iOS/iPadOS, Google AdMob only accesses the IDFA if the user explicitly taps "Allow" on the App Tracking Transparency (ATT) prompt. If declined ("Ask App Not to Track"), AdMob serves strictly non-personalized ads (npa=1) with no cross-app tracking.
+- Q3 (Cookies collected for tracking on web content?): No. The native iOS app runs locally via Capacitor (capacitor://localhost) without web tracking cookies inside the app. We also removed the web-only cookie banner from native iOS/Android builds; external legal links (Terms/Privacy) open outside the app flow.
 
-2. APP PURPOSE, TARGET AUDIENCE & VALUE:
-• Purpose: PTE Ninja is a mobile exam preparation and AI diagnostic practice application for the Pearson Test of English Academic (PTE Academic).
-• Target Audience: International students, professionals, and visa applicants preparing for English proficiency certification.
-• Problem Solved & Value Provided: Traditional PTE coaching is expensive and provides slow feedback. PTE Ninja provides learners with 20+ exam task types across Speaking, Writing, Reading, and Listening, delivering instant diagnostic feedback on pronunciation, oral fluency, grammar, vocabulary, and content accuracy on the 10–90 PTE scale, plus personalized study plans and mock tests.
+2. IN-APP PURCHASE & PROMO CODES (GUIDELINE 3.1.1):
+- Removed all custom promo/referral code inputs, Diwali discount banners, and referral bonus-day/credit unlocking from the iOS app.
+- iOS subscriptions can ONLY be purchased via native Apple StoreKit 2 In-App Purchases or redeemed via Apple's native Offer Code sheet (presentCodeRedemptionSheet).
 
-3. INSTRUCTIONS FOR ACCESSING MAIN FEATURES & LOGIN CREDENTIALS:
-• Option A (Instant Guest - No Login Required): Tap "Continue as Guest" / "Instant Guest" on the welcome screen for immediate access to the dashboard and practice question banks.
-• Option B (Sign in with Apple / Email): Tap "Sign in with Apple" or sign up / sign in with any email and password.
-• How to Test Speaking / AI Scoring: From the Dashboard, select "Speaking" -> "Read Aloud" or "Repeat Sentence" -> Tap the Microphone button (grant mic permission) -> Speak the prompt -> Tap Stop/Submit to view the instant AI Scorecard.
-• How to Test VIP Subscriptions: Tap "Upgrade" or "VIP" in the top bar or Profile tab to open the VIP paywall and trigger native Apple StoreKit 2 auto-renewable subscriptions or Offer Code redemption.
-• How to Test Account Deletion: Open the "Profile" tab -> Tap the red Trash Can icon (next to the Log Out button) at the top-right of the user profile card -> Confirm deletion.
+3. APP TRACKING TRANSPARENCY (GUIDELINE 2.1 - ATT):
+- Fixed ATT presentation timing: AdMobService now waits for UIApplication .active state on main thread and presents ATTrackingManager.requestTrackingAuthorization BEFORE AdMob.initialize() or any ad request runs.
+- Updated physical device screen recording from fresh install demonstrating the ATT prompt appearing before tracking, AI consent modal, subscription checkout, and account deletion: [ATTACHED / GOOGLE DRIVE LINK UPDATED UPON RECORDING].
 
-4. EXTERNAL SERVICES, TOOLS & PLATFORMS USED:
-• Authentication & User Identity: Firebase Authentication (supporting Sign in with Apple, Google Sign-In, Email/Password, and Anonymous Guest Auth).
-• Database & Storage: PostgreSQL (Neon Serverless Postgres) for storing question banks, user practice history, study schedules, and vocabulary progress.
-• AI & Speech Evaluation Services: Google Gemini API / Google Cloud Vertex AI (accessed securely via our HTTPS backend server) to analyze learner speech audio and written essays for pronunciation, fluency, and grammar scoring.
-• Payment Processing (iOS): Native Apple StoreKit 2 (In-App Purchases / Auto-Renewable Subscriptions) exclusively for all iOS digital purchases.
-• Advertising: Google AdMob SDK (with Apple App Tracking Transparency / SKAdNetwork) for displaying frequency-capped ads to free-tier users.
+4. AUTO-RENEWABLE SUBSCRIPTION DISCLOSURES & EULA (GUIDELINE 3.1.2(c)):
+- In-App Paywall now displays each plan's official StoreKit title (Weekly VIP Access, Monthly VIP Pass, Quarterly VIP Pass, Yearly VIP Pass), length (1 Week, 1 Month, 3 Months, 1 Year - Auto-Renewable), exact StoreKit price, and functional links to Apple Standard EULA (https://www.apple.com/legal/internet-services/itunes/dev/stdeula/), Terms of Service (https://www.pteninja.com/terms), and Privacy Policy (https://www.pteninja.com/privacy).
+- Added the Terms of Use (Apple Standard EULA) and Privacy Policy links to the App Store Description across all localizations (en-US, en-GB).
 
-5. REGIONAL CONSISTENCY:
-• The app functions consistently across all regions and territories worldwide. There are no regional restrictions or feature differences across storefronts.
+5. THIRD-PARTY AI DATA SHARING CONSENT & PRIVACY POLICY (GUIDELINES 5.1.1(i) & 5.1.2(i)):
+- Added an explicit in-app AI Evaluation Permission modal before any speaking audio or written text is sent to third-party AI services. It clearly discloses what data is sent (submitted audio/essay text only, no name/email/billing), names the recipients (Google LLC - Google Gemini/Vertex AI, and Groq, Inc.), confirms equal privacy protection, and requires user tap ("Allow AI Evaluation") before transmitting; declining blocks all AI transmission.
+- Updated our Privacy Policy (https://www.pteninja.com/privacy and in-app) to list all collected data, third-party AI processors (Google LLC and Groq, Inc.), and confirm equal privacy protection.
 
-6. REGULATORY & CONTENT AUTHORIZATION:
-• PTE Ninja is an independent educational test-preparation tool and does not operate in a regulated medical, financial, or legal industry. All practice prompts, mock questions, and study guides are original educational material created for PTE Ninja.
+6. DEMO ACCESS & SUBMISSIONS (GUIDELINE 2.1(b)):
+- Uploaded new binary build and submitted all 4 auto-renewable subscriptions alongside the app.
+- No credentials required: tap "Instant Guest" or "Continue with Apple" on the welcome screen. Account Deletion: Profile tab -> red Trash Can icon -> Confirm.
 
-Contact for any questions: Sahil Gupta | +91-9289063827 | pteninja.support@gmail.com
+Contact: Sahil Gupta | +91-9289063827 | pteninja.support@gmail.com

@@ -854,11 +854,41 @@ extension CAPPluginCall {
   console.log('✅ Successfully patched @capacitor/app AppPlugin.swift getInfo call.reject and CAPPluginCall extension.');
 }
 
-// 7. Patch @capacitor-community/admob to inject CAPPluginCall convenience methods and direct webView access
+// 7. Patch @capacitor-community/admob to inject CAPPluginCall convenience methods, main-thread ATT presentation, and direct webView access
 const admobPluginFile = path.resolve(__dirname, '../node_modules/@capacitor-community/admob/ios/Sources/AdMobPlugin/AdMobPlugin.swift');
 if (fs.existsSync(admobPluginFile)) {
   let admobContent = fs.readFileSync(admobPluginFile, 'utf8');
   admobContent = admobContent.replace('self.bridge?.webView?.setAllMediaPlaybackSuspended', 'self.webView?.setAllMediaPlaybackSuspended');
+
+  // Ensure requestTrackingAuthorization runs on main thread when UIApplication is active (required on iOS/iPadOS 15+)
+  const attPattern = /@objc func requestTrackingAuthorization\(_ call: CAPPluginCall\) \{[\s\S]*?\n    \}/;
+  const attReplacement = `@objc func requestTrackingAuthorization(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if #available(iOS 14, *) {
+                #if canImport(AppTrackingTransparency)
+                let presentAtt: () -> Void = {
+                    ATTrackingManager.requestTrackingAuthorization(completionHandler: { status in
+                        call.resolve(["status": status.rawValue])
+                    })
+                }
+                if UIApplication.shared.applicationState == .active {
+                    presentAtt()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        presentAtt()
+                    }
+                }
+                #else
+                call.resolve([:])
+                #endif
+            } else {
+                call.resolve([:])
+            }
+        }
+    }`;
+  if (attPattern.test(admobContent)) {
+    admobContent = admobContent.replace(attPattern, attReplacement);
+  }
   const admobCallExtension = `
 extension CAPPluginCall {
     public func getString(_ key: String, _ defaultValue: String? = nil) -> String? {

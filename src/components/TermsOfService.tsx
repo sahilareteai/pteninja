@@ -61,9 +61,15 @@ export function TermsOfService({ onBack }: { onBack: () => void }) {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">4. Subscriptions and Payments</h2>
+            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">4. Subscriptions, Auto-Renewal &amp; Apple EULA</h2>
             <p>
-              Certain features of our Service require a paid subscription. All payments are non-refundable unless required by law. We reserve the right to change our subscription fees at any time.
+              Paid auto-renewable VIP subscriptions (Weekly VIP Access — 1 Week, Monthly VIP Pass — 1 Month, Quarterly VIP Pass — 3 Months, and Yearly VIP Pass — 1 Year) unlock full access to practice questions, AI scoring, and mock tests.
+            </p>
+            <p>
+              For iOS purchases, payment is charged to your Apple ID account at confirmation of purchase. Subscriptions automatically renew unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple Account Settings. iOS usage is also governed by Apple&apos;s Standard End User License Agreement (EULA):{' '}
+              <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer" className="text-app-primary underline">
+                https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+              </a>.
             </p>
           </section>
 

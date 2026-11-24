@@ -25,7 +25,7 @@ export function PrivacyPolicy({ onBack }: { onBack: () => void }) {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-app-text tracking-tight uppercase">Privacy Policy</h1>
-            <p className="text-xs sm:text-sm text-app-text-muted mt-1">Effective Date & Last Updated: October 24, 2026</p>
+            <p className="text-xs sm:text-sm text-app-text-muted mt-1">Effective Date & Last Updated: November 24, 2026</p>
           </div>
         </div>
 
@@ -54,13 +54,13 @@ export function PrivacyPolicy({ onBack }: { onBack: () => void }) {
             <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">2. Information We Collect</h2>
             <p>We collect information to deliver AI-driven exam preparation, study roadmaps, and secure account management:</p>
             <ul className="list-disc pl-6 space-y-2 text-sm sm:text-base">
-              <li><strong>Account Credentials:</strong> Name, email address, profile picture, and authentication ID when signing in through Google Sign-In or Firebase Authentication.</li>
-              <li><strong>Voice & Microphone Recordings:</strong> Audio captured during speaking practice questions (Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, Answer Short Question). Recorded strictly on-demand.</li>
-              <li><strong>Written Practice Responses:</strong> Essay submissions, text summaries, and question answers for Writing and Reading sections.</li>
+              <li><strong>Account Credentials:</strong> Name, email address, profile picture, and authentication ID collected directly when you sign in through Sign in with Apple, Google Sign-In, Email/Password, or Anonymous Guest Auth via Firebase Authentication.</li>
+              <li><strong>Voice & Microphone Recordings:</strong> Audio captured during speaking practice questions (Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, Answer Short Question) strictly on-demand when you tap the record button.</li>
+              <li><strong>Written Practice Responses:</strong> Essay submissions, text summaries, and question answers entered by you for Writing and Reading sections.</li>
               <li><strong>Study & Performance Metrics:</strong> AI score breakdowns (pronunciation, fluency, grammar, vocabulary, spelling, content), mock test results, and daily study targets.</li>
-              <li><strong>Subscription & Purchase Records:</strong> Purchase tokens, active plan duration, and renewal dates processed via <strong>Apple In-App Purchase</strong> on iOS, <strong>Google Play In-App Billing</strong> on Android, or <strong>Stripe / Razorpay</strong> on the web. We never store raw credit card numbers.</li>
-              <li><strong>Technical Diagnostics:</strong> IP address (processed ephemerally for regional currency localization), device model, OS version, app version, and crash analytics.</li>
-              <li><strong>Advertising Data (Mobile App):</strong> Mobile Advertising ID processed by Google AdMob for ad presentation.</li>
+              <li><strong>Subscription & Purchase Records:</strong> Purchase tokens, active plan duration, and renewal dates processed via <strong>Apple In-App Purchase (StoreKit 2)</strong> on iOS, <strong>Google Play In-App Billing</strong> on Android, or <strong>Stripe / Razorpay</strong> on the web. We never store raw credit card numbers.</li>
+              <li><strong>Technical Diagnostics & Cookies/Local Storage:</strong> IP address (processed ephemerally for regional currency localization), device model, OS version, app version, and crash analytics. Our website uses essential session storage/cookies for authentication and preferences; our native iOS/Android mobile apps do not use web tracking cookies inside the app.</li>
+              <li><strong>Advertising Data (Mobile App):</strong> Mobile Advertising ID (IDFA on iOS only if authorized via Apple App Tracking Transparency; AAID on Android) and ad interaction signals processed by Google AdMob for ad presentation.</li>
             </ul>
           </section>
 
@@ -85,36 +85,43 @@ export function PrivacyPolicy({ onBack }: { onBack: () => void }) {
           <section className="space-y-3">
             <h2 className="text-xl font-bold text-app-text uppercase tracking-wide flex items-center gap-2">
               <Sparkles size={20} className="text-app-primary" />
-              4. Artificial Intelligence (AI) Scoring
+              4. Artificial Intelligence (AI) Scoring & Explicit User Consent
             </h2>
             <p>
-              PTE Ninja utilizes Google Gemini AI models to generate PTE-aligned scoring. Audio clips and text transcripts are transmitted via TLS 1.3 encryption and analyzed in real-time to generate your detailed diagnostic scorecard.
+              PTE Ninja utilizes third-party AI processors — specifically <strong>Google LLC (Google Gemini API / Google Cloud Vertex AI)</strong> and <strong>Groq, Inc. (Groq Whisper &amp; LLM API)</strong> — to transcribe speaking audio and generate PTE-aligned diagnostic scoring on speaking and writing tasks.
             </p>
+            <ul className="list-disc pl-6 space-y-2 text-sm sm:text-base">
+              <li><strong>Prior Explicit Permission:</strong> Before any voice recording or written practice text is transmitted to a third-party AI service, the app discloses what data is sent, identifies the AI recipients, and requests your explicit permission. You may grant or decline AI evaluation permission at any time in-app.</li>
+              <li><strong>Scope of Data Shared:</strong> Only your submitted audio clip or written response (without your name, email, or billing details) is transmitted via TLS 1.3 encryption solely to compute your diagnostic scorecard.</li>
+              <li><strong>Equal Privacy Protection Confirmation:</strong> Both Google LLC and Groq, Inc. are bound by enterprise API data-processing agreements and privacy commitments that provide the same or equal level of protection for user data as described in this Privacy Policy, including prohibiting the sale of your data or use of your practice submissions to train public foundation models.</li>
+            </ul>
           </section>
 
           {/* 5. Advertising via Google AdMob */}
           <section className="space-y-3">
-            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">5. Advertising (Google AdMob)</h2>
+            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">5. Advertising (Google AdMob) &amp; Apple App Tracking Transparency</h2>
             <p>
               To support complimentary free practice questions and rewarded bonus AI evaluations, our mobile application integrates <strong>Google AdMob (Google LLC)</strong>:
             </p>
             <ul className="list-disc pl-6 space-y-2 text-sm sm:text-base">
               <li><strong>Ad Formats:</strong> Banner ads, interstitial ads, and optional user-triggered rewarded video ads.</li>
-              <li><strong>AdMob Data Processing:</strong> Google AdMob may process device identifiers, AAID, IP address, and interaction statistics in accordance with <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-app-primary hover:underline">Google's Advertising Privacy Policy</a>.</li>
-              <li><strong>Opt-Out & Ad Removal:</strong> You can manage or delete your advertising identifier at any time via Android settings (<em>Settings &gt; Google &gt; Ads &gt; Reset or Delete Advertising ID</em>). Upgrading to any Pro subscription completely eliminates all banner and interstitial advertisements.</li>
+              <li><strong>Apple App Tracking Transparency (iOS / iPadOS):</strong> On Apple devices, we request your permission via Apple&apos;s App Tracking Transparency (ATT) prompt before initializing AdMob or accessing the Identifier for Advertisers (IDFA). If you select &ldquo;Ask App Not to Track&rdquo;, only non-personalized ads are requested and no cross-app tracking occurs.</li>
+              <li><strong>No Data Brokers:</strong> PTE Ninja never sells or shares personal data with third-party data brokers.</li>
+              <li><strong>Opt-Out &amp; Ad Removal:</strong> You can revoke tracking permissions anytime in iOS <em>Settings &gt; Privacy &amp; Security &gt; Tracking</em> or manage Android Ad ID in <em>Settings &gt; Google &gt; Ads</em>. Upgrading to any VIP subscription eliminates all banner and interstitial advertisements.</li>
             </ul>
           </section>
 
           {/* 6. Third-Party Service Processors */}
           <section className="space-y-3">
-            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">6. Third-Party Processors</h2>
-            <p>We work exclusively with industry-leading cloud service providers bound by Data Processing Agreements:</p>
+            <h2 className="text-xl font-bold text-app-text uppercase tracking-wide">6. Third-Party Processors &amp; Equal Protection Commitment</h2>
+            <p>We work exclusively with industry-leading providers bound by Data Processing Agreements providing equal or greater privacy protection:</p>
             <ul className="list-disc pl-6 space-y-2 text-sm sm:text-base">
-              <li><strong>Google Firebase & Google Cloud:</strong> Secure database storage (Firestore), cloud hosting, and user identity management.</li>
-              <li><strong>Google AdMob:</strong> Mobile ad serving and rewarded video infrastructure.</li>
-              <li><strong>Apple In-App Purchase & Google Play Billing:</strong> Secure mobile in-app subscription and order processing.</li>
-              <li><strong>Google Gemini AI:</strong> Automated speech and essay evaluation.</li>
-              <li><strong>Stripe & Razorpay:</strong> PCI-DSS Level 1 compliant payment processing for web subscriptions.</li>
+              <li><strong>Google Firebase &amp; Google Cloud:</strong> Secure database storage (Firestore), cloud hosting, and user identity management.</li>
+              <li><strong>Google LLC (Google Gemini AI / Vertex AI):</strong> Automated speech and essay evaluation.</li>
+              <li><strong>Groq, Inc. (Groq API):</strong> High-speed speech transcription and writing evaluation.</li>
+              <li><strong>Google AdMob:</strong> Mobile ad serving and rewarded video infrastructure (subject to ATT on iOS).</li>
+              <li><strong>Apple In-App Purchase &amp; Google Play Billing:</strong> Secure mobile in-app subscription and order processing.</li>
+              <li><strong>Stripe &amp; Razorpay:</strong> PCI-DSS Level 1 compliant payment processing for web subscriptions.</li>
             </ul>
           </section>
 

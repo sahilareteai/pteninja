@@ -6,6 +6,8 @@ import { AdMob } from '@capacitor-community/admob';
 vi.mock('@capacitor-community/admob', () => ({
   AdMob: {
     initialize: vi.fn().mockResolvedValue(undefined),
+    trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'notDetermined' }),
+    requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
     addListener: vi.fn(),
     showBanner: vi.fn().mockResolvedValue(undefined),
     hideBanner: vi.fn().mockResolvedValue(undefined),
@@ -99,6 +101,24 @@ describe('AdMobService Unit Tests', () => {
       await adMobService.showBanner(true);
       expect(AdMob.hideBanner).toHaveBeenCalled();
       expect((adMobService as any).isBannerShowing).toBe(false);
+    });
+  });
+
+  describe('iOS App Tracking Transparency (ATT) Sequencing', () => {
+    it('requests ATT authorization before initializing AdMob on iOS', async () => {
+      (adMobService as any).isInitialized = false;
+      (adMobService as any).initializePromise = null;
+      const callOrder: string[] = [];
+      (AdMob.requestTrackingAuthorization as any).mockImplementation(async () => {
+        callOrder.push('requestTrackingAuthorization');
+      });
+      (AdMob.initialize as any).mockImplementation(async () => {
+        callOrder.push('initialize');
+      });
+
+      await adMobService.initialize();
+
+      expect(callOrder).toEqual(['requestTrackingAuthorization', 'initialize']);
     });
   });
 });

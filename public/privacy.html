@@ -202,7 +202,7 @@
     <div class="card">
       <span class="highlight-badge">Official Legal Document</span>
       <h1>Privacy Policy</h1>
-      <p class="updated-date">Effective Date & Last Updated: October 24, 2026</p>
+      <p class="updated-date">Effective Date & Last Updated: November 24, 2026</p>
 
       <div class="disclaimer-box">
         <p><strong>Independent Status Disclaimer:</strong> PTE Ninja ("PTE Ninja - AI Exam Prep") is an independent educational and exam preparation service owned and operated by <strong>AI Geek Advisor Pvt. Ltd.</strong> ("we," "our," or "us"). PTE Ninja is NOT affiliated with, approved by, or endorsed by Pearson PLC or Pearson Education, Inc. "PTE Academic" and "PTE Core" are registered trademarks of Pearson PLC.</p>
@@ -214,13 +214,13 @@
       <h2>2. Information We Collect</h2>
       <p>We collect information to provide intelligent scoring, personalized study roadmaps, and reliable access:</p>
       <ul>
-        <li><strong>Account Information:</strong> When you register or sign in via Google Authentication or Firebase Auth, we collect your name, email address, profile photo, and unique authentication identifier.</li>
-        <li><strong>Voice and Audio Recordings (Microphone Access):</strong> When you practice Speaking tasks (such as Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, and Answer Short Question), we record your voice when you tap the microphone button. Audio is recorded strictly on-demand.</li>
-        <li><strong>Written Practice Responses:</strong> Text submitted for Writing and Reading questions (such as Summarize Written Text, Write Essay, Fill in the Blanks).</li>
+        <li><strong>Account Information:</strong> When you register or sign in via Sign in with Apple, Google Sign-In, Email/Password, or Guest Access through Firebase Authentication, we collect your name, email address, profile photo, and unique authentication identifier.</li>
+        <li><strong>Voice and Audio Recordings (Microphone Access):</strong> When you practice Speaking tasks (such as Read Aloud, Repeat Sentence, Describe Image, Re-tell Lecture, and Answer Short Question), we record your voice strictly on-demand when you tap the record button.</li>
+        <li><strong>Written Practice Responses:</strong> Text submitted directly by you for Writing and Reading questions (such as Summarize Written Text, Write Essay, Fill in the Blanks).</li>
         <li><strong>Progress and Exam Performance Data:</strong> Practice attempt scores, component breakdowns (fluency, pronunciation, content, grammar, vocabulary, spelling), mock test scorecards, and study goal records.</li>
-        <li><strong>Purchase and Subscription Data:</strong> In-app billing status, plan identifiers, transaction timestamps, and order tokens processed through <strong>Google Play In-App Billing</strong> on mobile, or <strong>Stripe / Razorpay</strong> on the web. We never store or process raw payment card numbers.</li>
-        <li><strong>Device and Usage Information:</strong> Device model, operating system version, app version, IP address (used temporarily for regional currency display), session diagnostics, and crash logs.</li>
-        <li><strong>Advertising Identifiers (Mobile App):</strong> Android Advertising ID (AAID) processed by Google AdMob for ad delivery and analytics.</li>
+        <li><strong>Purchase and Subscription Data:</strong> In-app billing status, plan identifiers, transaction timestamps, and order tokens processed through <strong>Apple In-App Purchase (StoreKit 2)</strong> on iOS, <strong>Google Play In-App Billing</strong> on Android, or <strong>Stripe / Razorpay</strong> on the web. We never store or process raw payment card numbers.</li>
+        <li><strong>Device, Usage, and Cookie Information:</strong> Device model, operating system version, app version, IP address (used temporarily for regional currency display), session diagnostics, and crash logs. Our website uses essential session cookies/storage for authentication and preferences; our native iOS and Android apps do not collect web tracking cookies inside the app.</li>
+        <li><strong>Advertising Identifiers (Mobile App):</strong> On iOS, the Identifier for Advertisers (IDFA) is accessed by Google AdMob only if you explicitly grant permission via Apple's App Tracking Transparency (ATT) prompt. On Android, the Android Advertising ID (AAID) is processed by Google AdMob for ad delivery and analytics.</li>
       </ul>
 
       <h2>3. Microphone and Audio Data Usage</h2>
@@ -232,52 +232,62 @@
         <li><strong>No Public AI Training:</strong> Your voice recordings are processed ephemerally and are NOT used to train public foundational AI models.</li>
       </ul>
 
-      <h2>4. Artificial Intelligence (AI) Scoring</h2>
-      <p>Our platform uses advanced AI models (including Google Gemini AI) to provide real-time, Pearson-calibrated feedback on speaking and writing tasks. Text and audio snippets sent to the AI processing pipeline are encrypted in transit via TLS/HTTPS and processed strictly for returning your scorecard.</p>
+      <h2>4. Artificial Intelligence (AI) Scoring &amp; Third-Party AI Consent</h2>
+      <p>Our platform uses third-party AI processors — specifically <strong>Google LLC (Google Gemini API / Google Cloud Vertex AI)</strong> and <strong>Groq, Inc. (Groq Whisper &amp; LLM API)</strong> — to transcribe speech and provide real-time, PTE-calibrated feedback on speaking and writing tasks.</p>
+      <ul>
+        <li><strong>Prior User Permission:</strong> Before transmitting any voice recording or written practice response to a third-party AI service, PTE Ninja explains what data is sent, identifies the AI service providers, and requests your explicit permission.</li>
+        <li><strong>Minimized Scope &amp; Purpose:</strong> Only the submitted audio recording or practice text (excluding your name, email, and payment details) is sent over TLS/HTTPS encryption solely to generate your scorecard and feedback.</li>
+        <li><strong>Equal Privacy Protection Guarantee:</strong> We confirm that every third-party AI service and cloud processor with which we share data (including Google LLC and Groq, Inc.) is contractually bound to provide the same or equal protection of user data as stated in this Privacy Policy, including prohibiting data resale and prohibiting use of your practice submissions to train public foundation models.</li>
+      </ul>
 
-      <h2>5. Advertising and Monetization (Google AdMob)</h2>
+      <h2>5. Advertising, App Tracking Transparency &amp; Data Brokers</h2>
       <p>The free version of our mobile application displays advertisements provided by <strong>Google AdMob (Google LLC)</strong> to support complimentary practice questions and rewarded bonus evaluations:</p>
       <ul>
         <li><strong>Ad Formats:</strong> Banner ads, interstitial ads, and user-initiated rewarded video ads.</li>
-        <li><strong>Information Collected by AdMob:</strong> Google AdMob may collect your device's Android Advertising ID (AAID), IP address, app interaction signals, and diagnostics.</li>
-        <li><strong>Privacy Policies:</strong> AdMob operates under <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google's Privacy & Terms for Advertising</a>.</li>
-        <li><strong>Opt-Out:</strong> You can reset or delete your advertising identifier at any time via Android device settings (<em>Settings &gt; Google &gt; Ads &gt; Reset/Delete Advertising ID</em>). Subscribing to any PTE Ninja Pro plan removes all banner and interstitial advertisements.</li>
+        <li><strong>Apple App Tracking Transparency (iOS / iPadOS):</strong> We present Apple's App Tracking Transparency (ATT) prompt prior to initializing AdMob or accessing IDFA. If tracking is declined, only non-personalized ads are served and no cross-app tracking takes place.</li>
+        <li><strong>No Sale to Data Brokers:</strong> PTE Ninja does NOT sell or share personal data with third-party data brokers.</li>
+        <li><strong>Privacy Policies &amp; Opt-Out:</strong> AdMob operates under <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google's Privacy &amp; Terms for Advertising</a>. You can revoke tracking anytime in iOS <em>Settings &gt; Privacy &amp; Security &gt; Tracking</em> or Android <em>Settings &gt; Google &gt; Ads</em>. Subscribing to any PTE Ninja VIP plan removes all banner and interstitial advertisements.</li>
       </ul>
 
-      <h2>6. Third-Party Service Providers</h2>
-      <p>We engage reputable third-party processors bound by strict confidentiality and data protection agreements:</p>
+      <h2>6. Third-Party Service Providers &amp; Equal Protection</h2>
+      <p>We engage reputable third-party processors bound by strict confidentiality and data protection agreements providing the same or equal level of privacy protection as this Privacy Policy:</p>
       <div class="table-box">
         <table>
           <thead>
             <tr>
               <th>Provider</th>
-              <th>Purpose</th>
+              <th>Purpose &amp; Data Shared</th>
               <th>Privacy Link</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Google Firebase & Cloud</strong></td>
+              <td><strong>Google Firebase &amp; Cloud</strong></td>
               <td>User authentication, secure cloud database (Firestore), hosting</td>
               <td><a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase Privacy</a></td>
             </tr>
             <tr>
-              <td><strong>Google AdMob</strong></td>
-              <td>In-app advertising and rewarded video ad delivery</td>
-              <td><a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google AdMob Privacy</a></td>
-            </tr>
-            <tr>
-              <td><strong>Google Play In-App Billing</strong></td>
-              <td>Secure subscription payments on Android devices</td>
-              <td><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Play Privacy</a></td>
-            </tr>
-            <tr>
-              <td><strong>Google Gemini AI</strong></td>
-              <td>Real-time speech evaluation and essay scoring</td>
+              <td><strong>Google LLC (Gemini / Vertex AI)</strong></td>
+              <td>Real-time speech evaluation and essay scoring (audio &amp; practice text)</td>
               <td><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy</a></td>
             </tr>
             <tr>
-              <td><strong>Stripe & Razorpay</strong></td>
+              <td><strong>Groq, Inc. (Groq API)</strong></td>
+              <td>Speech transcription &amp; essay scoring (audio &amp; practice text)</td>
+              <td><a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener">Groq Privacy</a></td>
+            </tr>
+            <tr>
+              <td><strong>Google AdMob</strong></td>
+              <td>In-app advertising and rewarded video ad delivery (subject to ATT on iOS)</td>
+              <td><a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google AdMob Privacy</a></td>
+            </tr>
+            <tr>
+              <td><strong>Apple App Store &amp; Google Play</strong></td>
+              <td>Secure in-app subscription payments on iOS (StoreKit 2) and Android</td>
+              <td><a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener">Apple Privacy</a> / <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a></td>
+            </tr>
+            <tr>
+              <td><strong>Stripe &amp; Razorpay</strong></td>
               <td>Web payment processing (PCI-DSS Level 1 compliant)</td>
               <td><a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe</a> / <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener">Razorpay</a></td>
             </tr>

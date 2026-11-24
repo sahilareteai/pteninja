@@ -81,6 +81,8 @@ import { adMobService } from './services/adMobService';
 import { SupportBot } from './components/SupportBot';
 import { DiwaliBanner } from './components/DiwaliBanner';
 import { calculatePlanPricing } from './lib/planPricing';
+import { AIConsentModal } from './components/AIConsentModal';
+import { ensureAiConsent, hasAiConsent, getAiConsentStatus, setAiConsentGranted } from './lib/aiConsent';
 import { 
   auth, 
   db, 
@@ -1392,11 +1394,18 @@ function AppContent() {
 
   const isProSubscriber = user?.subscriptionStatus === 'active';
 
-  // Initialize and manage Google AdMob lifecycle on native mobile
+  // Initialize and manage Google AdMob lifecycle on native mobile.
+  // On iOS/iPadOS, delay slightly until splash finishes and UIWindow is active
+  // so App Tracking Transparency (ATT) permission prompt presents reliably before AdMob init.
   useEffect(() => {
-    if (isNativeMobile()) {
-      adMobService.initialize();
+    if (!isNativeMobile()) return;
+    if (isIOS()) {
+      const attTimer = setTimeout(() => {
+        adMobService.initialize();
+      }, 1800);
+      return () => clearTimeout(attTimer);
     }
+    adMobService.initialize();
   }, []);
 
   const [adBannerHeight, setAdBannerHeight] = useState(0);
@@ -1951,10 +1960,16 @@ function AppContent() {
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-app-accent/5 blur-[120px] rounded-full" />
       </div>
 
-      <CookieBanner />
+      {!isNativeMobile() && <CookieBanner />}
+      <AIConsentModal
+        onOpenPrivacyPolicy={() => {
+          setShowSubscriptionModal(false);
+          setActiveTab('privacy');
+        }}
+      />
       <div className="relative z-10 flex flex-col h-dvh">
-        {/* Diwali Festive Announcement Banner - hidden for annual users, visible for trial, guest, expired, and weekly/monthly/quarterly users */}
-        {!(user?.subscriptionStatus === 'active' && ((user?.planId || (user as any)?.plan || (user as any)?.subscriptionPlan || '').toLowerCase().trim() === 'annual')) && (
+        {/* Diwali Festive Announcement Banner - web & Android only (hidden on annual users and iOS for Guideline 3.1.1) */}
+        {!isIOS() && !(user?.subscriptionStatus === 'active' && ((user?.planId || (user as any)?.plan || (user as any)?.subscriptionPlan || '').toLowerCase().trim() === 'annual')) && (
           <DiwaliBanner
             onClaim={() => setShowSubscriptionModal(true)}
             onVisibilityChange={setIsDiwaliBannerVisible}
@@ -2290,7 +2305,7 @@ function AppContent() {
                 
                 <div className="pt-3 mt-2 border-t border-app-border space-y-1.5">
                   <MenuLink icon={Settings} label="Settings & Help" active={activeTab === 'help'} onClick={() => { setActiveTab('help'); setIsMenuOpen(false); }} />
-                  <MenuLink icon={User} label="Profile & Referral" active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setIsMenuOpen(false); }} />
+                  <MenuLink icon={User} label={isIOS() ? "Profile & Settings" : "Profile & Referral"} active={activeTab === 'profile'} onClick={() => { setActiveTab('profile'); setIsMenuOpen(false); }} />
                   {user?.role === 'admin' && (
                     <MenuLink icon={Shield} label="Admin Dashboard" active={false} onClick={() => { setIsAdminDashboardOpen(true); setIsMenuOpen(false); }} />
                   )}
@@ -2368,6 +2383,14 @@ function AppContent() {
               setUpgradeReason(null);
             }}
             onLogin={login}
+            onOpenTerms={() => {
+              setShowSubscriptionModal(false);
+              setActiveTab('terms');
+            }}
+            onOpenPrivacy={() => {
+              setShowSubscriptionModal(false);
+              setActiveTab('privacy');
+            }}
             isAccessRestricted={isAccessRestricted}
             isDarkMode={isDarkMode}
             upgradeReason={upgradeReason}
@@ -2497,7 +2520,7 @@ import { CheckoutForm } from './components/CheckoutForm';
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
 
-function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkMode, upgradeReason }: { user: any, onClose: () => void, onLogin: () => void, isAccessRestricted: boolean, isDarkMode: boolean, upgradeReason: 'expired' | 'limit' | null }) {
+function SubscriptionModal({ user, onClose, onLogin, onOpenTerms, onOpenPrivacy, isAccessRestricted, isDarkMode, upgradeReason }: { user: any, onClose: () => void, onLogin: () => void, onOpenTerms?: () => void, onOpenPrivacy?: () => void, isAccessRestricted: boolean, isDarkMode: boolean, upgradeReason: 'expired' | 'limit' | null }) {
   const { formatPrice, currency, logout, updateUserData } = useSubscription();
   const isPremiumUser = user?.subscriptionStatus === 'active';
   const rawPlanId = (user?.planId || (user as any)?.plan || (user as any)?.subscriptionPlan || '').toLowerCase().trim();
@@ -2521,7 +2544,7 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
   const [pendingPeriodEnd, setPendingPeriodEnd] = useState<number | null>(null);
 
   // Native store prices (queried directly from Apple StoreKit 2 or Google Play Billing)
-  const [nativeStorePrices, setNativeStorePrices] = useState<Record<string, { formattedPrice: string; price?: number; introductoryPrice?: string; recurringFormattedPrice?: string; offerId?: string; offers?: any[]; productId?: string; basePlanId?: string }>>({});
+  const [nativeStorePrices, setNativeStorePrices] = useState<Record<string, { formattedPrice: string; price?: number; title?: string; introductoryPrice?: string; recurringFormattedPrice?: string; offerId?: string; offers?: any[]; productId?: string; basePlanId?: string }>>({});
   const [isLoadingStorePrices, setIsLoadingStorePrices] = useState(isNativeMobile());
 
   useEffect(() => {
@@ -2534,7 +2557,7 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
         if (isIOS()) {
           const appleProds = await queryAppleProducts();
           if (!isCancelled && appleProds && appleProds.length > 0) {
-            const priceMap: Record<string, { formattedPrice: string; price?: number; introductoryPrice?: string; productId?: string }> = {};
+            const priceMap: Record<string, { formattedPrice: string; price?: number; title?: string; introductoryPrice?: string; productId?: string }> = {};
             appleProds.forEach(p => {
               const pId = p.productId.toLowerCase();
               for (const [planId, cfg] of Object.entries(APPLE_SUBSCRIPTION_MAP)) {
@@ -2542,6 +2565,7 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
                 if (isMatch && p.formattedPrice) {
                   priceMap[planId] = {
                     productId: p.productId,
+                    title: p.title,
                     formattedPrice: p.formattedPrice,
                     price: p.price,
                     introductoryPrice: p.introductoryPrice
@@ -2675,9 +2699,9 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
     return () => { isCancelled = true; };
   }, []);
 
-  // Auto-apply pending referral code if available and none currently applied (skip if already annual)
+  // Auto-apply pending referral code if available and none currently applied (skip on iOS or annual)
   useEffect(() => {
-    if (isAnnualUser) return;
+    if (isAnnualUser || isIOS()) return;
     const applyPendingReferral = async () => {
       try {
         const pendingRef = localStorage.getItem('pte_pending_referral');
@@ -2838,11 +2862,9 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
 
           if (purchaseResult.success) {
             const durationDays = plan.durationDays || 30;
-            const bonusDays = appliedPromo?.isReferral ? (appliedPromo.bonusDays || 7) : 0;
-            const totalDays = durationDays + bonusDays;
             const periodEnd = purchaseResult.expirationTime 
-              ? Math.floor(purchaseResult.expirationTime / 1000) + (bonusDays * 24 * 60 * 60)
-              : Math.floor((Date.now() + totalDays * 24 * 60 * 60 * 1000) / 1000);
+              ? Math.floor(purchaseResult.expirationTime / 1000)
+              : Math.floor((Date.now() + durationDays * 24 * 60 * 60 * 1000) / 1000);
 
             const orderId = purchaseResult.orderId || purchaseResult.originalTransactionId || `apple_${plan.id}_${Date.now()}`;
             setPendingSubscriptionId(orderId);
@@ -3317,8 +3339,8 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
             </div>
           ) : (!selectedPlan || isNativeMobile()) ? (
             <>
-              {/* Diwali Festive 20% Voucher Card - shown if user does not already have an active Annual plan */}
-              {!isAnnualUser && (
+              {/* Diwali Festive 20% Voucher Card - Web & Android only (hidden on iOS per Guideline 3.1.1) */}
+              {!isAnnualUser && !isIOS() && (
                 <DiwaliBanner
                   variant="card"
                   className="w-full mb-3"
@@ -3440,10 +3462,26 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
                         </div>
                       ) : null}
                       
-                      <h3 className="text-lg font-bold text-app-text">{plan.name}</h3>
+                      <h3 className="text-lg font-bold text-app-text">
+                        {isIOS()
+                          ? (nativeStorePrices[plan.id]?.title ||
+                              (plan.id === 'weekly'
+                                ? 'Weekly VIP Access'
+                                : plan.id === 'monthly'
+                                  ? 'Monthly VIP Pass'
+                                  : plan.id === 'quarterly'
+                                    ? 'Quarterly VIP Pass'
+                                    : 'Yearly VIP Pass'))
+                          : plan.name}
+                      </h3>
+                      {isIOS() && (
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-app-primary -mt-2">
+                          Length: {plan.id === 'weekly' ? '1 Week' : plan.id === 'monthly' ? '1 Month' : plan.id === 'quarterly' ? '3 Months' : '1 Year'} • Auto-Renewable
+                        </p>
+                      )}
                       
                       <div className="flex flex-col items-center text-center w-full px-1">
-                        {planPricing.hasPromoDiscount && (
+                        {!isIOS() && planPricing.hasPromoDiscount && (
                           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-2 shadow-sm animate-pulse">
                             <Sparkles size={11} className="text-emerald-400" />
                             <span>{planPricing.discountPercent}% Diwali Discount Applied</span>
@@ -3451,12 +3489,14 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
                         )}
 
                         <div className="flex items-baseline justify-center gap-2 flex-wrap">
-                          <span className="text-sm text-app-text-muted/40 line-through font-medium">
-                            {planPricing.symbol}{planPricing.strikeThroughNum.toLocaleString()}
-                          </span>
+                          {!isIOS() && (
+                            <span className="text-sm text-app-text-muted/40 line-through font-medium">
+                              {planPricing.symbol}{planPricing.strikeThroughNum.toLocaleString()}
+                            </span>
+                          )}
                           <div className="flex items-baseline gap-1">
                             <span className="text-2xl sm:text-3xl font-extrabold text-app-accent tracking-tight">
-                              {isLoadingStorePrices ? '...' : planPricing.primaryDisplay}
+                              {isLoadingStorePrices ? '...' : (isIOS() && nativeStorePrices[plan.id]?.formattedPrice ? nativeStorePrices[plan.id].formattedPrice : planPricing.primaryDisplay)}
                             </span>
                             <span className="text-xs sm:text-sm font-semibold text-app-text-muted">
                               {planPricing.cadenceSubtext}
@@ -3469,7 +3509,7 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
                           {planPricing.bracketBreakdown}
                         </p>
 
-                        {appliedPromo?.isReferral && (
+                        {!isIOS() && appliedPromo?.isReferral && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md mt-1.5 border border-amber-500/20">
                             <Sparkles size={10} /> +7 Days Free Bonus Added
                           </span>
@@ -3545,7 +3585,7 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
                 </div>
               )}
 
-              {!isAnnualUser && (
+              {!isAnnualUser && !isIOS() && (
                 <div className="w-full max-w-md mx-auto space-y-2">
                   {appliedPromo && (
                     <div className="flex items-center justify-between bg-app-accent/10 border border-app-accent/30 rounded-xl px-4 py-2.5">
@@ -3755,14 +3795,24 @@ function SubscriptionModal({ user, onClose, onLogin, isAccessRestricted, isDarkM
           </div>
 
           {/* Legal Disclaimers & EULA links (Mandatory for Apple App Store Guideline 3.1.2) */}
-          <div className="w-full mt-3 pt-3 border-t border-app-primary/10 text-center space-y-1 text-[11px] text-app-text-muted/70">
+          <div className="w-full mt-3 pt-3 border-t border-app-primary/10 text-center space-y-1.5 text-[11px] text-app-text-muted/80">
             <p>
-              Auto-renewable subscriptions renew automatically unless canceled at least 24 hours before the end of the active period. Manage or cancel anytime in your account settings.
+              Payment is charged to your Apple ID account at confirmation of purchase. Auto-renewable subscriptions renew automatically unless canceled at least 24 hours before the end of the active period. Manage or cancel anytime in your Apple Account Settings.
             </p>
-            <div className="flex items-center justify-center gap-3 text-app-primary font-medium">
-              <a href="https://pteninja.com/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">Terms of Use (EULA)</a>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-app-primary font-semibold">
+              <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer" className="hover:underline">Terms of Use (Apple EULA)</a>
               <span>•</span>
-              <a href="https://pteninja.com/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">Privacy Policy</a>
+              {onOpenTerms ? (
+                <button type="button" onClick={onOpenTerms} className="hover:underline cursor-pointer">Terms of Service</button>
+              ) : (
+                <a href="https://www.pteninja.com/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">Terms of Service</a>
+              )}
+              <span>•</span>
+              {onOpenPrivacy ? (
+                <button type="button" onClick={onOpenPrivacy} className="hover:underline cursor-pointer">Privacy Policy</button>
+              ) : (
+                <a href="https://www.pteninja.com/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">Privacy Policy</a>
+              )}
             </div>
           </div>
         </div>
@@ -4790,7 +4840,45 @@ function ProfileView({ user, onLogout, onLogin, onUpgrade, isDarkMode, onOpenAdm
             </button>
           </form>
 
-          {/* Referral & Invite Section */}
+          {/* AI Data-Sharing Permission Control (Apple Guidelines 5.1.1(i) & 5.1.2(i)) */}
+          <div className="pt-6 border-t border-app-primary/10 space-y-3">
+            <div className="flex items-center justify-between gap-4 bg-app-bg/60 border border-app-primary/15 rounded-2xl p-4">
+              <div className="space-y-1 min-w-0">
+                <h3 className="text-sm font-bold text-app-text flex items-center gap-2">
+                  <Sparkles className="text-app-primary shrink-0" size={16} />
+                  <span>AI Evaluation Data Sharing</span>
+                </h3>
+                <p className="text-xs text-app-text-muted leading-relaxed">
+                  Allows transmitting speaking audio &amp; written responses to <strong>Google Gemini / Vertex AI</strong> &amp; <strong>Groq</strong> for PTE 10–90 scoring.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const currentlyGranted = hasAiConsent();
+                  if (currentlyGranted) {
+                    setAiConsentGranted(false);
+                    toast.info('AI data sharing disabled. You will be asked before sending any practice data to AI.');
+                    onNavigate('profile');
+                  } else {
+                    const granted = await ensureAiConsent();
+                    if (granted) toast.success('AI evaluation permission enabled.');
+                  }
+                }}
+                className={cn(
+                  "px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer",
+                  getAiConsentStatus() === 'granted'
+                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25"
+                    : "bg-app-primary/15 text-app-primary border border-app-primary/30 hover:bg-app-primary/25"
+                )}
+              >
+                {getAiConsentStatus() === 'granted' ? 'Enabled (Revoke)' : 'Enable AI'}
+              </button>
+            </div>
+          </div>
+
+          {/* Referral & Invite Section (Web & Android only — hidden on iOS per Apple Guideline 3.1.1) */}
+          {!isIOS() && (
           <div className="pt-6 border-t border-app-primary/10 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -4866,6 +4954,7 @@ function ProfileView({ user, onLogout, onLogin, onUpgrade, isDarkMode, onOpenAdm
               </div>
             </div>
           </div>
+          )}
           
           {/* Admin Section */}
           {user?.role === 'admin' && (
@@ -5351,6 +5440,14 @@ function MockTestSession({
     isCompletingRef.current = true;
     // Cancel any pending auto-save debounce; we'll clear the session properly below.
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+
+    const aiAllowed = await ensureAiConsent();
+    if (!aiAllowed) {
+      isCompletingRef.current = false;
+      toast.info("AI evaluation consent is required before scoring your mock test responses.");
+      return;
+    }
+
     setPhase('calculating');
     const sectionScores: Record<PTESection, number> = {
       speaking: 0,
@@ -5935,10 +6032,16 @@ function Dashboard({ progress, user, allTasks, onStartTask, onHoverTask, onSelec
             </div>
             <div className="min-w-0">
               <p className="text-xs md:text-sm font-bold text-app-text leading-snug">
-                🔥 <span className="text-app-primary">Limited-Time Offer</span> — Save up to 50% on Premium
+                {isIOS() ? (
+                  <>🚀 <span className="text-app-primary">Upgrade to PTE Ninja VIP</span> — Unlock Unlimited AI Practice</>
+                ) : (
+                  <>🔥 <span className="text-app-primary">Limited-Time Offer</span> — Save up to 50% on Premium</>
+                )}
               </p>
               <p className="text-[10px] md:text-xs text-app-text-muted/70 leading-snug mt-0.5">
-                Unlock all tasks, mock tests, AI feedback & more. Tap to claim your exclusive discount.
+                {isIOS()
+                  ? 'Get full access to all 5,000+ questions, AI speaking & writing feedback, and mock tests.'
+                  : 'Unlock all tasks, mock tests, AI feedback & more. Tap to claim your exclusive discount.'}
               </p>
             </div>
           </div>
@@ -8134,11 +8237,10 @@ function TaskModal({
   }, [phase]);
 
   // Speculative writing analysis: while the user is writing, fire off a
-  // background Gemini call after 5 s of idle time.  When the user clicks Submit
-  // we can serve the result instantly (or await the already-in-flight request)
-  // instead of starting a brand-new API call and showing a 10–15 s spinner.
+  // background Gemini call after 5 s of idle time ONLY if the user has already granted AI consent.
   useEffect(() => {
     if (!isWritingTask || phase !== 'recording' || isMockTest) return;
+    if (!hasAiConsent()) return;
     if (!userInput || userInput.trim().length < 30) return;
 
     if (speculativeTimerRef.current) clearTimeout(speculativeTimerRef.current);
@@ -8401,6 +8503,13 @@ function TaskModal({
           return;
         }
 
+        const aiAllowed = await ensureAiConsent();
+        if (!aiAllowed) {
+          toast.info("AI evaluation was not permitted. No audio was sent to third-party AI services.");
+          setPhase('prep');
+          return;
+        }
+
         setPhase('analyzing');
         let base64 = '';
         try {
@@ -8595,6 +8704,12 @@ function TaskModal({
         } else {
           if (isMockTest) {
             onFinish(finalInput as any);
+            return;
+          }
+          const aiAllowed = await ensureAiConsent();
+          if (!aiAllowed) {
+            toast.info("AI evaluation was not permitted. No written response was sent to third-party AI services.");
+            setPhase('recording');
             return;
           }
           setPhase('analyzing');

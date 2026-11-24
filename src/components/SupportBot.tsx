@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageCircle, X, Send, Loader2, ChevronDown, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { ensureAiConsent } from '../lib/aiConsent';
 
 interface Message {
   role: 'user' | 'bot';
@@ -86,6 +87,12 @@ export function SupportBot({ isOpen, setIsOpen, userName, userEmail }: SupportBo
 
   async function startChat() {
     if (!validateForm()) return;
+
+    const consented = await ensureAiConsent();
+    if (!consented) {
+      toast.info('AI evaluation consent is required to use the AI Support Bot.');
+      return;
+    }
 
     setBotState('chatting');
     setIsLoading(true);

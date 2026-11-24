@@ -49,8 +49,8 @@ export const POLICIES = {
         <h3 class="text-app-text font-bold mt-4">1. Information Collection</h3>
         <p>We collect information you provide directly to us, such as when you create an account, submit practice tasks, or contact support. This includes your name, email address (via Google Auth), and audio/text submissions for AI analysis.</p>
         
-        <h3 class="text-app-text font-bold mt-4">2. Use of Information</h3>
-        <p>We use the information we collect to provide, maintain, and improve our services. Your audio and text submissions are processed by AI models (Google Gemini) to generate scores and insights. This data is used solely for feedback and not for training public models.</p>
+        <h3 class="text-app-text font-bold mt-4">2. Use of Information &amp; Equal Protection</h3>
+        <p>We use the information we collect to provide, maintain, and improve our services. With your explicit prior consent, your audio and text submissions are processed by third-party AI processors (Google LLC — Google Gemini/Vertex AI and Groq, Inc.) solely to generate diagnostic scores and insights, never to train public models or sell to data brokers. All third-party processors are contractually bound to provide the same or equal level of privacy protection as stated in this policy.</p>
         
         <h3 class="text-app-text font-bold mt-4">3. Cookies & Tracking</h3>
         <p>We use cookies and similar tracking technologies to track activity on our Service and hold certain information. You can instruct your browser to refuse all cookies.</p>

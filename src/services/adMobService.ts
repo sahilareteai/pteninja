@@ -54,6 +54,8 @@ export const ADMOB_TEST_IDS = {
 
 class AdMobService {
   private isInitialized = false;
+  private initializePromise: Promise<void> | null = null;
+  private hasTrackingConsent = false;
   private isBannerShowing = false;
   private bannerHeight = 0;
   private bannerListeners: Array<(height: number) => void> = [];
@@ -67,6 +69,61 @@ class AdMobService {
   // Initialized to Date.now() so no interstitial ad ever interrupts the user upon app start
   private lastInterstitialTime = Date.now();
   private readonly INTERSTITIAL_MIN_INTERVAL_MS = 120_000;
+
+  /**
+   * Requests Apple App Tracking Transparency (ATT) permission on iOS 14+ BEFORE
+   * initializing AdMob or requesting any ads that could collect tracking identifiers.
+   */
+  private async requestTrackingIfNeeded(): Promise<void> {
+    if (!isNativeMobile() || !isIOS()) {
+      this.hasTrackingConsent = true;
+      return;
+    }
+
+    try {
+      // Ensure document/window is active before presenting system ATT dialog (required on iOS/iPadOS 15+)
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        await new Promise<void>((resolve) => {
+          const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+              document.removeEventListener('visibilitychange', onVisible);
+              resolve();
+            }
+          };
+          document.addEventListener('visibilitychange', onVisible);
+          setTimeout(() => {
+            document.removeEventListener('visibilitychange', onVisible);
+            resolve();
+          }, 2500);
+        });
+      }
+
+      const checkStatus = async () => {
+        if (typeof (AdMob as any).trackingAuthorizationStatus === 'function') {
+          const res = await (AdMob as any).trackingAuthorizationStatus();
+          return res?.status as string | undefined;
+        }
+        return undefined;
+      };
+
+      let status = await checkStatus();
+      if (!status || status === 'notDetermined') {
+        if (typeof (AdMob as any).requestTrackingAuthorization === 'function') {
+          await Promise.race([
+            (AdMob as any).requestTrackingAuthorization(),
+            new Promise((resolve) => setTimeout(resolve, 15000)),
+          ]);
+        }
+        status = await checkStatus();
+      }
+
+      this.hasTrackingConsent = status === 'authorized';
+      console.log(`[AdMob] iOS ATT status resolved: ${status ?? 'unknown'} (personalized=${this.hasTrackingConsent})`);
+    } catch (attErr) {
+      console.warn('[AdMob] ATT request notice:', attErr);
+      this.hasTrackingConsent = false;
+    }
+  }
 
   /**
    * Register a callback to listen for banner height changes
@@ -87,102 +144,116 @@ class AdMobService {
 
   /**
    * Initializes AdMob SDK if running on native mobile.
+   * Requests iOS App Tracking Transparency (ATT) authorization before SDK startup.
    */
   async initialize(): Promise<void> {
     if (!isNativeMobile() || this.isInitialized) {
       return;
     }
-
-    try {
-      await AdMob.initialize({
-        testingDevices: [],
-        initializeForTesting: false,
-      });
-
-      this.isInitialized = true;
-      console.log('✅ AdMob SDK successfully initialized');
-
-      // Banner size listener: exact height with zero added gap
-      AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size: AdMobBannerSize) => {
-        if (size && size.height > 0) {
-          this.bannerHeight = size.height;
-          this.notifyBannerListeners(size.height);
-        }
-      });
-
-      AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
-        this.isBannerShowing = true;
-        this.notifyBannerListeners(this.bannerHeight || 50);
-      });
-
-      // Banner failure listener: mark fallback without forcibly popping up an ad
-      AdMob.addListener(BannerAdPluginEvents.FailedToLoad, async (err) => {
-        console.warn('AdMob Banner live fill failed (common in unreleased builds):', err);
-        this.hasFallbackBannerLoaded = true;
-      });
-
-      // Interstitial listeners
-      AdMob.addListener(InterstitialAdPluginEvents.Loaded, () => {
-        this.isInterstitialPrepared = true;
-      });
-
-      AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
-        this.isInterstitialPrepared = false;
-        this.prepareInterstitial().catch(() => {});
-      });
-
-      AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, async (err) => {
-        console.warn('AdMob Interstitial failed to load:', err);
-        this.isInterstitialPrepared = false;
-        if (!this.hasFallbackInterstitialLoaded) {
-          this.hasFallbackInterstitialLoaded = true;
-          try {
-            await AdMob.prepareInterstitial({
-              adId: ADMOB_TEST_IDS.interstitial,
-              isTesting: true,
-            });
-            this.isInterstitialPrepared = true;
-          } catch (fallbackErr) {
-            console.warn('AdMob test interstitial fallback failed:', fallbackErr);
-          }
-        }
-      });
-
-      // Rewarded listeners
-      AdMob.addListener(RewardAdPluginEvents.Loaded, () => {
-        this.isRewardedPrepared = true;
-      });
-
-      AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
-        this.isRewardedPrepared = false;
-        this.prepareRewarded().catch(() => {});
-      });
-
-      AdMob.addListener(RewardAdPluginEvents.FailedToLoad, async (err) => {
-        console.warn('AdMob Rewarded ad failed to load:', err);
-        this.isRewardedPrepared = false;
-        if (!this.hasFallbackRewardedLoaded) {
-          this.hasFallbackRewardedLoaded = true;
-          try {
-            await AdMob.prepareRewardVideoAd({
-              adId: ADMOB_TEST_IDS.rewarded,
-              isTesting: true,
-            });
-            this.isRewardedPrepared = true;
-          } catch (fallbackErr) {
-            console.warn('AdMob test rewarded fallback failed:', fallbackErr);
-          }
-        }
-      });
-
-      // Preload initial interstitial & rewarded ads
-      setTimeout(() => {
-        this.prepareInterstitial().catch(() => {});
-        this.prepareRewarded().catch(() => {});
-      }, 2000);
-    } catch (error) {
-      console.error('Failed to initialize AdMob SDK:', error);
+    if (this.initializePromise) {
+      return this.initializePromise;
     }
+
+    this.initializePromise = (async () => {
+      try {
+        await this.requestTrackingIfNeeded();
+
+        await AdMob.initialize({
+          testingDevices: [],
+          initializeForTesting: false,
+        });
+
+        this.isInitialized = true;
+        console.log('✅ AdMob SDK successfully initialized');
+
+        // Banner size listener: exact height with zero added gap
+        AdMob.addListener(BannerAdPluginEvents.SizeChanged, (size: AdMobBannerSize) => {
+          if (size && size.height > 0) {
+            this.bannerHeight = size.height;
+            this.notifyBannerListeners(size.height);
+          }
+        });
+
+        AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
+          this.isBannerShowing = true;
+          this.notifyBannerListeners(this.bannerHeight || 50);
+        });
+
+        // Banner failure listener: mark fallback without forcibly popping up an ad
+        AdMob.addListener(BannerAdPluginEvents.FailedToLoad, async (err) => {
+          console.warn('AdMob Banner live fill failed (common in unreleased builds):', err);
+          this.hasFallbackBannerLoaded = true;
+        });
+
+        // Interstitial listeners
+        AdMob.addListener(InterstitialAdPluginEvents.Loaded, () => {
+          this.isInterstitialPrepared = true;
+        });
+
+        AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
+          this.isInterstitialPrepared = false;
+          this.prepareInterstitial().catch(() => {});
+        });
+
+        AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, async (err) => {
+          console.warn('AdMob Interstitial failed to load:', err);
+          this.isInterstitialPrepared = false;
+          if (!this.hasFallbackInterstitialLoaded) {
+            this.hasFallbackInterstitialLoaded = true;
+            try {
+              await AdMob.prepareInterstitial({
+                adId: ADMOB_TEST_IDS.interstitial,
+                isTesting: true,
+                npa: isIOS() && !this.hasTrackingConsent,
+              });
+              this.isInterstitialPrepared = true;
+            } catch (fallbackErr) {
+              console.warn('AdMob test interstitial fallback failed:', fallbackErr);
+            }
+          }
+        });
+
+        // Rewarded listeners
+        AdMob.addListener(RewardAdPluginEvents.Loaded, () => {
+          this.isRewardedPrepared = true;
+        });
+
+        AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
+          this.isRewardedPrepared = false;
+          this.prepareRewarded().catch(() => {});
+        });
+
+        AdMob.addListener(RewardAdPluginEvents.FailedToLoad, async (err) => {
+          console.warn('AdMob Rewarded ad failed to load:', err);
+          this.isRewardedPrepared = false;
+          if (!this.hasFallbackRewardedLoaded) {
+            this.hasFallbackRewardedLoaded = true;
+            try {
+              await AdMob.prepareRewardVideoAd({
+                adId: ADMOB_TEST_IDS.rewarded,
+                isTesting: true,
+                npa: isIOS() && !this.hasTrackingConsent,
+              });
+              this.isRewardedPrepared = true;
+            } catch (fallbackErr) {
+              console.warn('AdMob test rewarded fallback failed:', fallbackErr);
+            }
+          }
+        });
+
+        // Preload initial interstitial & rewarded ads
+        setTimeout(() => {
+          this.prepareInterstitial().catch(() => {});
+          this.prepareRewarded().catch(() => {});
+        }, 2000);
+      } catch (error) {
+        console.error('Failed to initialize AdMob SDK:', error);
+      } finally {
+        this.initializePromise = null;
+      }
+    })();
+
+    return this.initializePromise;
   }
 
   /**
@@ -218,6 +289,7 @@ class AdMobService {
           position: BannerAdPosition.BOTTOM_CENTER,
           margin: 0,
           isTesting: this.hasFallbackBannerLoaded,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
       } catch (liveErr) {
         console.warn('Live banner failed, using test banner while AdMob activates:', liveErr);
@@ -228,6 +300,7 @@ class AdMobService {
           position: BannerAdPosition.BOTTOM_CENTER,
           margin: 0,
           isTesting: true,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
       }
 
@@ -267,6 +340,7 @@ class AdMobService {
         await AdMob.prepareInterstitial({
           adId: ADMOB_IDS.interstitial,
           isTesting: false,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
         this.isInterstitialPrepared = true;
       } catch (liveErr) {
@@ -274,6 +348,7 @@ class AdMobService {
         await AdMob.prepareInterstitial({
           adId: ADMOB_TEST_IDS.interstitial,
           isTesting: true,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
         this.isInterstitialPrepared = true;
       }
@@ -357,6 +432,7 @@ class AdMobService {
         await AdMob.prepareRewardVideoAd({
           adId: ADMOB_IDS.rewarded,
           isTesting: false,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
         this.isRewardedPrepared = true;
       } catch (liveErr) {
@@ -364,6 +440,7 @@ class AdMobService {
         await AdMob.prepareRewardVideoAd({
           adId: ADMOB_TEST_IDS.rewarded,
           isTesting: true,
+          npa: isIOS() && !this.hasTrackingConsent,
         });
         this.isRewardedPrepared = true;
       }

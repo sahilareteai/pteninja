@@ -329,8 +329,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
               setIsSyncingSubscription(false);
             }
 
-            // Auto-assign referral code for existing registered users if missing
-            if (!userData.referralCode && !firebaseUser.isAnonymous) {
+            // Auto-assign referral code for existing registered users if missing (non-iOS)
+            if (!isIOS() && !userData.referralCode && !firebaseUser.isAnonymous) {
               const assignedCode = generateUserReferralCode(
                 userData.displayName || firebaseUser.displayName,
                 firebaseUser.uid
@@ -370,8 +370,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
             const isGuest = firebaseUser.isAnonymous;
             const now = new Date();
             const createdAt = now.toISOString();
-            const pendingRef = !isGuest ? localStorage.getItem('pte_pending_referral') : null;
-            const assignedRefCode = !isGuest ? generateUserReferralCode(firebaseUser.displayName, firebaseUser.uid) : undefined;
+            const pendingRef = (!isGuest && !isIOS()) ? localStorage.getItem('pte_pending_referral') : null;
+            const assignedRefCode = (!isGuest && !isIOS()) ? generateUserReferralCode(firebaseUser.displayName, firebaseUser.uid) : undefined;
             const currentPlatform = isNativeMobile() ? 'mobile' : 'web';
             
             const newUser: UserData = {

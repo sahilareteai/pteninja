@@ -1,5 +1,6 @@
 import { auth } from '../firebase';
 import { API_BASE_URL, resolveApiUrl, isNativeMobile, isIOS } from '../lib/mobile';
+import { ensureAiConsent } from '../lib/aiConsent';
 
 /** Returns the current user's Firebase ID token, ensuring an authentic session exists without hanging. */
 export async function getIdToken(forceRefresh = false): Promise<string | null> {
@@ -148,6 +149,11 @@ export async function analyzeSpeaking(
   mimeType: string = 'audio/webm',
   correctAnswer?: string,
 ) {
+  const consented = await ensureAiConsent();
+  if (!consented) {
+    throw new Error('AI_CONSENT_REQUIRED');
+  }
+
   const rawAudio = audioData.includes(',') ? audioData.split(',')[1].trim() : audioData.trim();
 
   // Auto-detect container from base64 signature for iOS/Android recordings
@@ -214,6 +220,11 @@ export interface WritingAnalysisResult {
 }
 
 export async function analyzeWriting(text: string, taskType: string): Promise<WritingAnalysisResult> {
+  const consented = await ensureAiConsent();
+  if (!consented) {
+    throw new Error('AI_CONSENT_REQUIRED');
+  }
+
   try {
     return await proxyPost<WritingAnalysisResult>('/api/analyze-writing', { text, taskType });
   } catch (e: any) {

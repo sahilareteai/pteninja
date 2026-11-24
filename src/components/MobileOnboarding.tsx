@@ -709,7 +709,14 @@ export const MobileOnboarding: React.FC<MobileOnboardingProps> = ({
 
         {/* Small Trust Badge Footnote & Version Identifier */}
         <p className="text-[10px] text-center text-white/40 pt-3">
-          By continuing, you agree to PTE Ninja&apos;s Terms of Service &amp; Privacy Policy.
+          By continuing, you agree to PTE Ninja&apos;s{' '}
+          <a href="https://www.pteninja.com/terms" target="_blank" rel="noopener noreferrer" className="text-[#66FCF1] underline">
+            Terms of Service (EULA)
+          </a>{' '}
+          &amp;{' '}
+          <a href="https://www.pteninja.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#66FCF1] underline">
+            Privacy Policy
+          </a>.
         </p>
         <p className="text-[9px] text-center text-white/30 pt-1 font-mono tracking-wider">
           v{APP_VERSION} (Build {APP_BUILD})

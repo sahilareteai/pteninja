@@ -31,3 +31,10 @@ KEY FEATURES:
 
 DISCLAIMER:
 PTE Ninja is an independent test preparation platform developed and operated by AI Geek Advisor Pvt. Ltd. PTE Ninja is not affiliated with, approved by, or endorsed by Pearson PLC or Pearson Education, Inc. "PTE Academic" is a registered trademark of Pearson PLC.
+
+SUBSCRIPTIONS & LEGAL:
+PTE Ninja offers optional auto-renewable VIP subscriptions (Weekly VIP Access - 1 Week, Monthly VIP Pass - 1 Month, Quarterly VIP Pass - 3 Months, and Yearly VIP Pass - 1 Year) to unlock full question bank access, unlimited AI evaluations, and mock tests. Payment is charged to your Apple ID account upon confirmation of purchase and automatically renews unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your Apple Account Settings.
+
+Terms of Use (Apple Standard EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Terms of Service: https://www.pteninja.com/terms
+Privacy Policy: https://www.pteninja.com/privacy

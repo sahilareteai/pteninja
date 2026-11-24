@@ -4,13 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: 'Build Number to attach (leave empty to attach latest or select in App Store Connect UI)'
+        description: 'Build Number to attach (leave empty to attach latest valid build)'
         required: false
         default: ''
       app_version:
         description: 'App Version (default 1.0)'
         required: true
         default: '1.0'
+      submit_for_review:
+        description: 'Submit to Apple App Review (true/false)'
+        required: false
+        default: 'false'
   push:
     branches:
       - main
@@ -36,7 +40,7 @@ jobs:
       - name: 🚀 Install Fastlane
         run: gem install fastlane --no-document
 
-      - name: 📤 Deliver Metadata & Screenshots to App Store Connect
+      - name: 📤 Deliver Metadata & Sync App Store Connect
         working-directory: ios/App
         env:
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID || secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -44,4 +48,5 @@ jobs:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY || secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 || secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           BUILD_NUMBER: ${{ github.event.inputs.build_number }}
           APP_VERSION: ${{ github.event.inputs.app_version || '1.0' }}
+          SUBMIT_FOR_REVIEW: ${{ github.event.inputs.submit_for_review || 'false' }}
         run: fastlane ios prepare_submission
