@@ -52,7 +52,7 @@ jobs:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY || secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 || secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           BUILD_NUMBER: ${{ github.event.inputs.build_number || '105' }}
           APP_VERSION: ${{ github.event.inputs.app_version || '1.0' }}
-          SUBMIT_FOR_REVIEW: ${{ github.event.inputs.submit_for_review || 'true' }}
+          SUBMIT_FOR_REVIEW: ${{ github.event.inputs.submit_for_review || 'false' }}
         run: |
           if [ "${{ github.event.inputs.exclude_china }}" = "true" ]; then
             fastlane ios exclude_china
