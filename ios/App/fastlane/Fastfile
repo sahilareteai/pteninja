@@ -176,12 +176,12 @@ platform :ios do
       [res.code.to_i, parsed]
     end
 
-    notes_path = File.expand_path("../../documentation/review_notes.txt", __dir__)
+    notes_path = File.expand_path("../../../documentation/review_notes.txt", __dir__)
     review_notes_text = File.exist?(notes_path) ? File.read(notes_path, encoding: "UTF-8").strip : ""
     if review_notes_text.bytesize > 3950
       review_notes_text = review_notes_text.byteslice(0, 3950)
     end
-    UI.message("Review notes length: #{review_notes_text.length} chars, #{review_notes_text.bytesize} bytes (limit: 4000)")
+    UI.message("Review notes path=#{notes_path} exists=#{File.exist?(notes_path)} length=#{review_notes_text.length} chars (#{review_notes_text.bytesize} bytes)")
 
     app = Spaceship::ConnectAPI::App.find("com.pteninja.app")
     UI.user_error!("App com.pteninja.app not found") unless app
@@ -247,14 +247,14 @@ platform :ios do
       })
     end
 
-    if v_id && !review_notes_text.empty?
+    if v_id
       code_rd, body_rd = asc_req.call(:get, "appStoreVersions/#{v_id}/appStoreReviewDetail")
       rd_id = body_rd.dig("data", "id")
-      if rd_id
-        code_urd, body_urd = asc_req.call(:patch, "appStoreReviewDetails/#{rd_id}", {
+      UI.message("AppStoreReviewDetail lookup (#{code_rd}): id=#{rd_id}")
+      if rd_id.nil?
+        code_crd, body_crd = asc_req.call(:post, "appStoreReviewDetails", {
           data: {
             type: "appStoreReviewDetails",
-            id: rd_id,
             attributes: {
               contactFirstName: "Sahil",
               contactLastName: "Gupta",
@@ -262,10 +262,34 @@ platform :ios do
               contactPhone: "+91-9289063827",
               demoAccountRequired: false,
               notes: review_notes_text
+            },
+            relationships: {
+              appStoreVersion: { data: { type: "appStoreVersions", id: v_id } }
             }
           }
         })
-        UI.message("AppStoreReviewDetail update (#{code_urd}): #{code_urd < 300 ? 'SUCCESS' : body_urd.to_json}")
+        rd_id = body_crd.dig("data", "id")
+        UI.message("AppStoreReviewDetail create (#{code_crd}): id=#{rd_id}")
+      end
+
+      if rd_id
+        if !review_notes_text.empty?
+          code_urd, body_urd = asc_req.call(:patch, "appStoreReviewDetails/#{rd_id}", {
+            data: {
+              type: "appStoreReviewDetails",
+              id: rd_id,
+              attributes: {
+                contactFirstName: "Sahil",
+                contactLastName: "Gupta",
+                contactEmail: "pteninja.support@gmail.com",
+                contactPhone: "+91-9289063827",
+                demoAccountRequired: false,
+                notes: review_notes_text
+              }
+            }
+          })
+          UI.message("AppStoreReviewDetail update (#{code_urd}): #{code_urd < 300 ? 'SUCCESS' : body_urd.to_json}")
+        end
 
         # 3b. Upload App Review Attachment AFTER deliver (so deliver does not clear it)
         rec_path = File.expand_path("AppReview_ScreenRecording.mp4", __dir__)
@@ -331,11 +355,10 @@ platform :ios do
     end
 
     # 3c. Check App Availability (specifically China Mainland - CHN)
-    code_av, body_av = asc_req.call(:get, "apps/#{app.id}/appAvailabilityV2")
-    avail_id = body_av.dig("data", "id")
-    UI.message("AppAvailabilityV2 (#{code_av}): id=#{avail_id}, availableInNewTerritories=#{body_av.dig('data', 'attributes', 'availableInNewTerritories')}")
-    if avail_id
-      next_url = "v2/appAvailabilities/#{avail_id}/territoryAvailabilities?include=territory&limit=200"
+    code_av2, body_av2 = asc_req.call(:get, "v2/appAvailabilities/#{app.id}?include=territoryAvailabilities")
+    UI.message("v2/appAvailabilities/#{app.id} (#{code_av2})")
+    if code_av2 >= 200 && code_av2 < 300
+      next_url = "v2/appAvailabilities/#{app.id}/territoryAvailabilities?include=territory&limit=200"
       chn_found = nil
       enabled_count = 0
       total_count = 0
@@ -359,11 +382,25 @@ platform :ios do
         end
         next_url = body_ta.dig("links", "next")
       end
-      UI.message("Territory availability summary: #{enabled_count}/#{total_count} territories enabled")
-      if chn_found
-        UI.important("CHINA MAINLAND (CHN) STATUS: #{chn_found.to_json}")
+      UI.message("Territory availability (v2) summary: #{enabled_count}/#{total_count} territories enabled")
+      UI.important("CHINA MAINLAND (CHN) STATUS: #{chn_found ? chn_found.to_json : 'NOT FOUND IN LIST'}")
+    else
+      code_at1, body_at1 = asc_req.call(:get, "apps/#{app.id}/availableTerritories?limit=200")
+      UI.message("v1 availableTerritories (#{code_at1}): count=#{(body_at1['data'] || []).length}")
+      if code_at1 >= 200 && code_at1 < 300
+        terrs = []
+        nxt = "apps/#{app.id}/availableTerritories?limit=200"
+        while nxt
+          c, b = asc_req.call(:get, nxt)
+          break unless c >= 200 && c < 300
+          (b["data"] || []).each { |t| terrs << t["id"] }
+          nxt = b.dig("links", "next")
+        end
+        UI.message("Available territories (v1) total=#{terrs.uniq.length}, includes CHN?=#{terrs.include?('CHN')}")
+        UI.important("CHINA MAINLAND (CHN) STATUS: available=#{terrs.include?('CHN')}")
       else
-        UI.message("CHINA MAINLAND (CHN) entry not found in territoryAvailabilities")
+        code_av1, body_av1 = asc_req.call(:get, "apps/#{app.id}/appAvailability?include=availableTerritories")
+        UI.message("v1 appAvailability (#{code_av1}): #{body_av1.to_json[0..400]}")
       end
     end
 
