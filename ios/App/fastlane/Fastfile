@@ -362,55 +362,8 @@ platform :ios do
       end
     end
 
-    # 3c. Check App Availability (specifically China Mainland - CHN)
-    code_av2, body_av2 = asc_req.call(:get, "v2/appAvailabilities/#{app.id}?include=territoryAvailabilities")
-    UI.message("v2/appAvailabilities/#{app.id} (#{code_av2})")
-    if code_av2 >= 200 && code_av2 < 300
-      next_url = "v2/appAvailabilities/#{app.id}/territoryAvailabilities?include=territory&limit=200"
-      chn_found = nil
-      enabled_count = 0
-      total_count = 0
-      while next_url
-        code_ta, body_ta = asc_req.call(:get, next_url)
-        break unless code_ta >= 200 && code_ta < 300
-        (body_ta["data"] || []).each do |ta|
-          total_count += 1
-          is_avail = ta.dig("attributes", "available")
-          enabled_count += 1 if is_avail
-          terr_id = ta.dig("relationships", "territory", "data", "id")
-          if terr_id == "CHN"
-            chn_found = {
-              id: ta["id"],
-              territory: terr_id,
-              available: is_avail,
-              preOrderEnabled: ta.dig("attributes", "preOrderEnabled"),
-              contentStatuses: ta.dig("attributes", "contentStatuses")
-            }
-          end
-        end
-        next_url = body_ta.dig("links", "next")
-      end
-      UI.message("Territory availability (v2) summary: #{enabled_count}/#{total_count} territories enabled")
-      UI.important("CHINA MAINLAND (CHN) STATUS: #{chn_found ? chn_found.to_json : 'NOT FOUND IN LIST'}")
-    else
-      code_at1, body_at1 = asc_req.call(:get, "apps/#{app.id}/availableTerritories?limit=200")
-      UI.message("v1 availableTerritories (#{code_at1}): count=#{(body_at1['data'] || []).length}")
-      if code_at1 >= 200 && code_at1 < 300
-        terrs = []
-        nxt = "apps/#{app.id}/availableTerritories?limit=200"
-        while nxt
-          c, b = asc_req.call(:get, nxt)
-          break unless c >= 200 && c < 300
-          (b["data"] || []).each { |t| terrs << t["id"] }
-          nxt = b.dig("links", "next")
-        end
-        UI.message("Available territories (v1) total=#{terrs.uniq.length}, includes CHN?=#{terrs.include?('CHN')}")
-        UI.important("CHINA MAINLAND (CHN) STATUS: available=#{terrs.include?('CHN')}")
-      else
-        code_av1, body_av1 = asc_req.call(:get, "apps/#{app.id}/appAvailability?include=availableTerritories")
-        UI.message("v1 appAvailability (#{code_av1}): #{body_av1.to_json[0..400]}")
-      end
-    end
+    # 3c. Ensure China Mainland (CHN) is excluded from App Store territory availability
+    exclude_china
 
     # 4. Inspect Subscription statuses & check/submit Subscriptions for review
     code_sg, body_sg = asc_req.call(:get, "apps/#{app.id}/subscriptionGroups")
