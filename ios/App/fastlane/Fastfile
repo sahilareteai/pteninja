@@ -388,62 +388,112 @@ platform :ios do
       UI.message("ReviewSubmission #{r['id']}: state=#{r.dig('attributes', 'state')}")
     end
 
-    # Check if we can attach subscriptionVersions/subscriptionSubmissions or submit when SUBMIT_FOR_REVIEW=true
+    # Check if we can attach subscriptionSubmissions / subscriptionGroupSubmissions and submit when SUBMIT_FOR_REVIEW=true
     if should_submit && v_id
-      sub_ids.each do |s|
-        next if s[:state] == "WAITING_FOR_REVIEW" || s[:state] == "APPROVED"
-        code_ss, body_ss = asc_req.call(:post, "subscriptionSubmissions", {
-          data: {
-            type: "subscriptionSubmissions",
-            relationships: {
-              subscription: { data: { type: "subscriptions", id: s[:id] } }
-            }
-          }
-        })
-        UI.message("subscriptionSubmissions for #{s[:product_id]} (#{code_ss}): #{code_ss < 300 ? 'SUBMITTED' : body_ss.to_json}")
-      end
-
-      unresolved_sub = rs_list.find { |r| r.dig("attributes", "state") == "UNRESOLVED_ISSUES" }
-      if unresolved_sub
-        rs_id = unresolved_sub["id"]
-        code_items, body_items = asc_req.call(:get, "reviewSubmissions/#{rs_id}/items")
-        (body_items["data"] || []).each do |item|
-          item_id = item["id"]
-          asc_req.call(:patch, "reviewSubmissionItems/#{item_id}", {
-            data: { type: "reviewSubmissionItems", id: item_id, attributes: { resolved: true } }
-          })
-        end
-        code_sub, body_sub = asc_req.call(:patch, "reviewSubmissions/#{rs_id}", {
-          data: { type: "reviewSubmissions", id: rs_id, attributes: { submitted: true } }
-        })
-        UI.message("Resubmit ReviewSubmission #{rs_id} (#{code_sub}): #{code_sub < 300 ? body_sub.dig('data', 'attributes', 'state') : body_sub.to_json}")
+      current_v_state = v_obj&.dig("attributes", "appStoreState")
+      if current_v_state == "WAITING_FOR_REVIEW" || current_v_state == "IN_REVIEW"
+        UI.important("AppStoreVersion #{v_id} is already #{current_v_state}; skipping duplicate submit.")
       else
-        ready_sub = rs_list.find { |r| r.dig("attributes", "state") == "READY_FOR_REVIEW" }
-        if ready_sub.nil?
-          code_crs, body_crs = asc_req.call(:post, "reviewSubmissions", {
+        sub_ids.each do |s|
+          next if s[:state] == "WAITING_FOR_REVIEW" || s[:state] == "IN_REVIEW" || s[:state] == "APPROVED"
+          code_ss, body_ss = asc_req.call(:post, "subscriptionSubmissions", {
             data: {
-              type: "reviewSubmissions",
-              attributes: { platform: "IOS" },
-              relationships: { app: { data: { type: "apps", id: app.id } } }
-            }
-          })
-          ready_sub = body_crs["data"]
-        end
-        if ready_sub && ready_sub["id"]
-          rs_id = ready_sub["id"]
-          asc_req.call(:post, "reviewSubmissionItems", {
-            data: {
-              type: "reviewSubmissionItems",
+              type: "subscriptionSubmissions",
               relationships: {
-                reviewSubmission: { data: { type: "reviewSubmissions", id: rs_id } },
-                appStoreVersion: { data: { type: "appStoreVersions", id: v_id } }
+                subscription: { data: { type: "subscriptions", id: s[:id] } }
               }
             }
           })
-          code_sub2, body_sub2 = asc_req.call(:patch, "reviewSubmissions/#{rs_id}", {
+          UI.message("subscriptionSubmissions for #{s[:product_id]} (#{code_ss}): #{code_ss < 300 ? 'SUBMITTED' : body_ss.to_json}")
+        end
+
+        # Also attempt subscriptionGroupSubmissions if any subscription is still READY_TO_SUBMIT
+        still_ready = false
+        sub_ids.map { |s| s[:group_id] }.uniq.each do |grp_id|
+          c_sub_chk, b_sub_chk = asc_req.call(:get, "subscriptionGroups/#{grp_id}/subscriptions")
+          subs_now = b_sub_chk["data"] || []
+          subs_now.each do |sn|
+            UI.message("Post-submission subscription check #{sn.dig('attributes', 'productId')}: state=#{sn.dig('attributes', 'state')}")
+            still_ready = true if sn.dig("attributes", "state") == "READY_TO_SUBMIT"
+          end
+          if still_ready
+            code_sgs, body_sgs = asc_req.call(:post, "subscriptionGroupSubmissions", {
+              data: {
+                type: "subscriptionGroupSubmissions",
+                relationships: {
+                  subscriptionGroup: { data: { type: "subscriptionGroups", id: grp_id } }
+                }
+              }
+            })
+            UI.message("subscriptionGroupSubmissions for group #{grp_id} (#{code_sgs}): #{code_sgs < 300 ? 'SUBMITTED' : body_sgs.to_json}")
+          end
+        end
+
+        # Re-check subscription states and ReviewSubmission items
+        pending_subs = []
+        sub_ids.map { |s| s[:group_id] }.uniq.each do |grp_id|
+          _, b_sub_chk2 = asc_req.call(:get, "subscriptionGroups/#{grp_id}/subscriptions")
+          (b_sub_chk2["data"] || []).each do |sn|
+            st = sn.dig("attributes", "state")
+            pid = sn.dig("attributes", "productId")
+            pending_subs << "#{pid} (#{st})" if st == "READY_TO_SUBMIT" || st == "MISSING_METADATA"
+          end
+        end
+
+        if !pending_subs.empty?
+          UI.important("SUBSCRIPTIONS STILL NOT SUBMITTED VIA API: #{pending_subs.join(', ')}")
+          UI.important("Attempting to inspect ReviewSubmission items before deciding...")
+        end
+
+        unresolved_sub = rs_list.find { |r| r.dig("attributes", "state") == "UNRESOLVED_ISSUES" }
+        if unresolved_sub
+          rs_id = unresolved_sub["id"]
+          code_items, body_items = asc_req.call(:get, "reviewSubmissions/#{rs_id}/items")
+          UI.message("ReviewSubmission #{rs_id} items (#{code_items}): #{(body_items['data'] || []).map { |i| i.dig('relationships')&.keys }.to_json}")
+          if !pending_subs.empty?
+            UI.user_error!("Aborting Version submit because Apple requires first-time subscriptions to be attached to Version 1.0 first. Pending: #{pending_subs.join(', ')}")
+          end
+          (body_items["data"] || []).each do |item|
+            item_id = item["id"]
+            asc_req.call(:patch, "reviewSubmissionItems/#{item_id}", {
+              data: { type: "reviewSubmissionItems", id: item_id, attributes: { resolved: true } }
+            })
+          end
+          code_sub, body_sub = asc_req.call(:patch, "reviewSubmissions/#{rs_id}", {
             data: { type: "reviewSubmissions", id: rs_id, attributes: { submitted: true } }
           })
-          UI.message("Submit ReviewSubmission #{rs_id} (#{code_sub2}): #{code_sub2 < 300 ? body_sub2.dig('data', 'attributes', 'state') : body_sub2.to_json}")
+          UI.message("Resubmit ReviewSubmission #{rs_id} (#{code_sub}): #{code_sub < 300 ? body_sub.dig('data', 'attributes', 'state') : body_sub.to_json}")
+        else
+          if !pending_subs.empty?
+            UI.user_error!("Aborting Version submit because Apple requires first-time subscriptions to be attached to Version 1.0 first. Pending: #{pending_subs.join(', ')}")
+          end
+          ready_sub = rs_list.find { |r| r.dig("attributes", "state") == "READY_FOR_REVIEW" }
+          if ready_sub.nil?
+            code_crs, body_crs = asc_req.call(:post, "reviewSubmissions", {
+              data: {
+                type: "reviewSubmissions",
+                attributes: { platform: "IOS" },
+                relationships: { app: { data: { type: "apps", id: app.id } } }
+              }
+            })
+            ready_sub = body_crs["data"]
+          end
+          if ready_sub && ready_sub["id"]
+            rs_id = ready_sub["id"]
+            asc_req.call(:post, "reviewSubmissionItems", {
+              data: {
+                type: "reviewSubmissionItems",
+                relationships: {
+                  reviewSubmission: { data: { type: "reviewSubmissions", id: rs_id } },
+                  appStoreVersion: { data: { type: "appStoreVersions", id: v_id } }
+                }
+              }
+            })
+            code_sub2, body_sub2 = asc_req.call(:patch, "reviewSubmissions/#{rs_id}", {
+              data: { type: "reviewSubmissions", id: rs_id, attributes: { submitted: true } }
+            })
+            UI.message("Submit ReviewSubmission #{rs_id} (#{code_sub2}): #{code_sub2 < 300 ? body_sub2.dig('data', 'attributes', 'state') : body_sub2.to_json}")
+          end
         end
       end
     else
