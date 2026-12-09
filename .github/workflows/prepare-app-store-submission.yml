@@ -15,6 +15,10 @@ on:
         description: 'Submit to Apple App Review (true/false)'
         required: false
         default: 'false'
+      exclude_china:
+        description: 'Run China Mainland exclusion via App Store Connect API (true/false)'
+        required: false
+        default: 'false'
   push:
     branches:
       - main
@@ -49,4 +53,9 @@ jobs:
           BUILD_NUMBER: ${{ github.event.inputs.build_number }}
           APP_VERSION: ${{ github.event.inputs.app_version || '1.0' }}
           SUBMIT_FOR_REVIEW: ${{ github.event.inputs.submit_for_review || 'false' }}
-        run: fastlane ios prepare_submission
+        run: |
+          if [ "${{ github.event.inputs.exclude_china }}" = "true" ]; then
+            fastlane ios exclude_china
+          else
+            fastlane ios prepare_submission
+          fi

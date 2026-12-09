@@ -105,8 +105,7 @@ platform :ios do
     )
   end
 
-  desc "Sync App Store metadata, attach latest valid build & subscriptions, update review notes, and optionally submit"
-  lane :prepare_submission do
+  private_lane :build_asc_client do
     raw_key = ENV["APPSTORE_PRIVATE_KEY"] || ENV["APP_STORE_CONNECT_PRIVATE_KEY_BASE64"] || ENV["APP_STORE_CONNECT_PRIVATE_KEY"]
     if raw_key && !raw_key.include?("BEGIN PRIVATE KEY")
       require "base64"
@@ -122,10 +121,6 @@ platform :ios do
       key_content: raw_key,
       is_key_content_base64: false
     )
-
-    build_number = ENV["BUILD_NUMBER"]
-    app_version = ENV["APP_VERSION"] || "1.0"
-    should_submit = ENV["SUBMIT_FOR_REVIEW"] == "true"
 
     require "net/http"
     require "uri"
@@ -175,6 +170,19 @@ platform :ios do
       end
       [res.code.to_i, parsed]
     end
+
+    { api_key: api_key, asc_req: asc_req }
+  end
+
+  desc "Sync App Store metadata, attach latest valid build & subscriptions, update review notes, and optionally submit"
+  lane :prepare_submission do
+    client = build_asc_client
+    api_key = client[:api_key]
+    asc_req = client[:asc_req]
+
+    build_number = ENV["BUILD_NUMBER"]
+    app_version = ENV["APP_VERSION"] || "1.0"
+    should_submit = ENV["SUBMIT_FOR_REVIEW"] == "true"
 
     notes_path = File.expand_path("../../../documentation/review_notes.txt", __dir__)
     review_notes_text = File.exist?(notes_path) ? File.read(notes_path, encoding: "UTF-8").strip : ""
@@ -488,5 +496,124 @@ platform :ios do
     else
       UI.important("Staged metadata & build without submitting (SUBMIT_FOR_REVIEW=#{should_submit}).")
     end
+  end
+
+  desc "Exclude China Mainland (CHN) from App Store territory availability via App Store Connect API"
+  lane :exclude_china do
+    client = build_asc_client
+    asc_req = client[:asc_req]
+
+    app = Spaceship::ConnectAPI::App.find("com.pteninja.app")
+    UI.user_error!("App com.pteninja.app not found") unless app
+    UI.message("Found App ID: #{app.id}")
+
+    code_app, body_app = asc_req.call(:get, "apps/#{app.id}")
+    rels = body_app.dig("data", "relationships") || {}
+    UI.message("App relationships keys (#{code_app}): #{rels.keys.join(', ')}")
+
+    avail_id = nil
+    [
+      "apps/#{app.id}/appAvailabilityV2",
+      "v2/appAvailabilities/#{app.id}"
+    ].each do |ep|
+      c, b = asc_req.call(:get, ep)
+      UI.message("Probe #{ep}: HTTP #{c} #{c >= 400 ? b.to_json[0..300] : 'OK'}")
+      if c >= 200 && c < 300 && b.dig("data", "id")
+        avail_id = b.dig("data", "id")
+        break
+      end
+    end
+
+    if avail_id
+      UI.message("Existing AppAvailabilityV2 found: #{avail_id}")
+      next_url = "v2/appAvailabilities/#{avail_id}/territoryAvailabilities?include=territory&limit=200"
+      chn_ta = nil
+      enabled_count = 0
+      total_count = 0
+      while next_url
+        c_ta, b_ta = asc_req.call(:get, next_url)
+        break unless c_ta >= 200 && c_ta < 300
+        (b_ta["data"] || []).each do |ta|
+          total_count += 1
+          enabled_count += 1 if ta.dig("attributes", "available")
+          terr_id = ta.dig("relationships", "territory", "data", "id")
+          chn_ta = ta if terr_id == "CHN"
+        end
+        next_url = b_ta.dig("links", "next")
+      end
+      UI.message("Current availability: #{enabled_count}/#{total_count}, CHN=#{chn_ta ? chn_ta['attributes'].to_json : 'NOT FOUND'}")
+      if chn_ta && chn_ta.dig("attributes", "available") != false
+        code_p, body_p = asc_req.call(:patch, "territoryAvailabilities/#{chn_ta['id']}", {
+          data: {
+            type: "territoryAvailabilities",
+            id: chn_ta["id"],
+            attributes: { available: false }
+          }
+        })
+        UI.message("PATCH CHN available=false (#{code_p}): #{body_p.to_json[0..400]}")
+        UI.user_error!("Failed to exclude China Mainland: #{body_p.to_json}") unless code_p >= 200 && code_p < 300
+      else
+        UI.success("China Mainland (CHN) is already excluded (available=false)!")
+      end
+    else
+      UI.message("No existing AppAvailabilityV2 found; fetching all territories to initialize without CHN...")
+      all_terrs = []
+      nxt_t = "territories?limit=200"
+      while nxt_t
+        c_t, b_t = asc_req.call(:get, nxt_t)
+        UI.user_error!("Failed to list territories (#{c_t}): #{b_t.to_json}") unless c_t >= 200 && c_t < 300
+        (b_t["data"] || []).each { |t| all_terrs << t["id"] }
+        nxt_t = b_t.dig("links", "next")
+      end
+      all_terrs.uniq!
+      UI.message("Fetched #{all_terrs.length} Apple territories (includes CHN=#{all_terrs.include?('CHN')})")
+
+      rel_items = all_terrs.map { |tid| { type: "territoryAvailabilities", id: "${#{tid}}" } }
+      inc_items = all_terrs.map do |tid|
+        {
+          type: "territoryAvailabilities",
+          id: "${#{tid}}",
+          attributes: {
+            available: (tid != "CHN"),
+            preOrderEnabled: false
+          },
+          relationships: {
+            territory: { data: { type: "territories", id: tid } }
+          }
+        }
+      end
+
+      code_c, body_c = asc_req.call(:post, "v2/appAvailabilities", {
+        data: {
+          type: "appAvailabilities",
+          attributes: { availableInNewTerritories: true },
+          relationships: {
+            app: { data: { type: "apps", id: app.id } },
+            territoryAvailabilities: { data: rel_items }
+          }
+        },
+        included: inc_items
+      })
+      UI.message("POST v2/appAvailabilities (#{code_c}): #{code_c < 300 ? 'SUCCESS id=' + body_c.dig('data', 'id').to_s : body_c.to_json[0..800]}")
+      UI.user_error!("Failed to create appAvailabilityV2: #{body_c.to_json}") unless code_c >= 200 && code_c < 300
+      avail_id = body_c.dig("data", "id")
+    end
+
+    # Final verification
+    nxt_chk = "v2/appAvailabilities/#{avail_id || app.id}/territoryAvailabilities?include=territory&limit=200"
+    chn_after = nil
+    chk_enabled = 0
+    chk_total = 0
+    while nxt_chk
+      code_chk, body_chk = asc_req.call(:get, nxt_chk)
+      break unless code_chk >= 200 && code_chk < 300
+      (body_chk["data"] || []).each do |ta|
+        chk_total += 1
+        chk_enabled += 1 if ta.dig("attributes", "available")
+        chn_after = ta if ta.dig("relationships", "territory", "data", "id") == "CHN"
+      end
+      nxt_chk = body_chk.dig("links", "next")
+    end
+    UI.important("VERIFIED AFTER UPDATE (#{chk_enabled}/#{chk_total} territories): CHN=#{chn_after ? chn_after['attributes'].to_json : 'NOT FOUND'}")
   end
 end
