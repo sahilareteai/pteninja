@@ -11,7 +11,7 @@ Thank you, Apple Review Team! We have resolved every item from your Nov 24, 2026
 
 3. APP TRACKING TRANSPARENCY (GUIDELINE 2.1 - ATT):
 - Fixed ATT presentation timing: AdMobService now waits for UIApplication .active state on main thread and presents ATTrackingManager.requestTrackingAuthorization BEFORE AdMob.initialize() or any ad request runs.
-- Updated physical device screen recording from fresh install demonstrating the ATT prompt appearing before tracking, AI consent modal, subscription checkout, and account deletion: [ATTACHED / GOOGLE DRIVE LINK UPDATED UPON RECORDING].
+- Updated physical device screen recording demonstrating the app flows, AI consent modal, subscription checkout disclosures, and profile/legal links: [ATTACHED IN APP STORE REVIEW INFORMATION AS AppReview_ScreenRecording.mp4].
 
 4. AUTO-RENEWABLE SUBSCRIPTION DISCLOSURES & EULA (GUIDELINE 3.1.2(c)):
 - In-App Paywall now displays each plan's official StoreKit title (Weekly VIP Access, Monthly VIP Pass, Quarterly VIP Pass, Yearly VIP Pass), length (1 Week, 1 Month, 3 Months, 1 Year - Auto-Renewable), exact StoreKit price, and functional links to Apple Standard EULA (https://www.apple.com/legal/internet-services/itunes/dev/stdeula/), Terms of Service (https://www.pteninja.com/terms), and Privacy Policy (https://www.pteninja.com/privacy).

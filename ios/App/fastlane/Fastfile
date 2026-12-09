@@ -148,7 +148,13 @@ platform :ios do
     )
 
     asc_req = lambda do |method, path, body = nil|
-      url = path.start_with?("http") ? URI(path) : URI("https://api.appstoreconnect.apple.com/v1/#{path.sub(/^\//, '')}")
+      url = if path.start_with?("http")
+              URI(path)
+            elsif path.start_with?("v2/")
+              URI("https://api.appstoreconnect.apple.com/#{path}")
+            else
+              URI("https://api.appstoreconnect.apple.com/v1/#{path.sub(/^\//, '')}")
+            end
       http = Net::HTTP.new(url.host, url.port)
       http.use_ssl = true
       req_class = case method.to_s.upcase
@@ -260,6 +266,104 @@ platform :ios do
           }
         })
         UI.message("AppStoreReviewDetail update (#{code_urd}): #{code_urd < 300 ? 'SUCCESS' : body_urd.to_json}")
+
+        # 3b. Upload App Review Attachment AFTER deliver (so deliver does not clear it)
+        rec_path = File.expand_path("AppReview_ScreenRecording.mp4", __dir__)
+        if File.exist?(rec_path)
+          code_atts, body_atts = asc_req.call(:get, "appStoreReviewDetails/#{rd_id}/appStoreReviewAttachments")
+          (body_atts["data"] || []).each do |existing_att|
+            att_id = existing_att["id"]
+            att_name = existing_att.dig("attributes", "fileName")
+            code_del, _ = asc_req.call(:delete, "appStoreReviewAttachments/#{att_id}")
+            UI.message("Removed previous review attachment #{att_name} (#{att_id}): HTTP #{code_del}")
+          end
+
+          file_bytes = File.binread(rec_path)
+          file_size = file_bytes.bytesize
+          md5_hex = Digest::MD5.hexdigest(file_bytes)
+          code_crt, body_crt = asc_req.call(:post, "appStoreReviewAttachments", {
+            data: {
+              type: "appStoreReviewAttachments",
+              attributes: {
+                fileName: File.basename(rec_path),
+                fileSize: file_size
+              },
+              relationships: {
+                appStoreReviewDetail: {
+                  data: { type: "appStoreReviewDetails", id: rd_id }
+                }
+              }
+            }
+          })
+          if code_crt >= 200 && code_crt < 300
+            new_att_id = body_crt.dig("data", "id")
+            ops = body_crt.dig("data", "attributes", "uploadOperations") || []
+            ops.each do |op|
+              op_uri = URI(op["url"])
+              op_http = Net::HTTP.new(op_uri.host, op_uri.port)
+              op_http.use_ssl = true
+              op_req = Net::HTTP::Put.new(op_uri)
+              (op["requestHeaders"] || []).each do |hdr|
+                op_req[hdr["name"]] = hdr["value"]
+              end
+              offset = op["offset"].to_i
+              length = op["length"].to_i
+              op_req.body = file_bytes.byteslice(offset, length)
+              op_res = op_http.request(op_req)
+              UI.message("Uploaded attachment chunk offset=#{offset} len=#{length}: HTTP #{op_res.code}")
+            end
+            code_cmt, body_cmt = asc_req.call(:patch, "appStoreReviewAttachments/#{new_att_id}", {
+              data: {
+                type: "appStoreReviewAttachments",
+                id: new_att_id,
+                attributes: {
+                  sourceFileChecksum: md5_hex,
+                  uploaded: true
+                }
+              }
+            })
+            UI.message("AppReviewAttachment commit (#{code_cmt}): #{code_cmt < 300 ? body_cmt.dig('data', 'attributes', 'assetDeliveryState')&.to_json : body_cmt.to_json}")
+          else
+            UI.message("Failed to reserve AppReviewAttachment (#{code_crt}): #{body_crt.to_json}")
+          end
+        end
+      end
+    end
+
+    # 3c. Check App Availability (specifically China Mainland - CHN)
+    code_av, body_av = asc_req.call(:get, "apps/#{app.id}/appAvailabilityV2")
+    avail_id = body_av.dig("data", "id")
+    UI.message("AppAvailabilityV2 (#{code_av}): id=#{avail_id}, availableInNewTerritories=#{body_av.dig('data', 'attributes', 'availableInNewTerritories')}")
+    if avail_id
+      next_url = "v2/appAvailabilities/#{avail_id}/territoryAvailabilities?include=territory&limit=200"
+      chn_found = nil
+      enabled_count = 0
+      total_count = 0
+      while next_url
+        code_ta, body_ta = asc_req.call(:get, next_url)
+        break unless code_ta >= 200 && code_ta < 300
+        (body_ta["data"] || []).each do |ta|
+          total_count += 1
+          is_avail = ta.dig("attributes", "available")
+          enabled_count += 1 if is_avail
+          terr_id = ta.dig("relationships", "territory", "data", "id")
+          if terr_id == "CHN"
+            chn_found = {
+              id: ta["id"],
+              territory: terr_id,
+              available: is_avail,
+              preOrderEnabled: ta.dig("attributes", "preOrderEnabled"),
+              contentStatuses: ta.dig("attributes", "contentStatuses")
+            }
+          end
+        end
+        next_url = body_ta.dig("links", "next")
+      end
+      UI.message("Territory availability summary: #{enabled_count}/#{total_count} territories enabled")
+      if chn_found
+        UI.important("CHINA MAINLAND (CHN) STATUS: #{chn_found.to_json}")
+      else
+        UI.message("CHINA MAINLAND (CHN) entry not found in territoryAvailabilities")
       end
     end
 
